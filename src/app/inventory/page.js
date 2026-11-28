@@ -1,6 +1,9 @@
+
 "use client";
 
 import { useMemo, useState, useEffect } from "react";
+import { toast } from "sonner";
+
 import {
   Droplet,
   Package,
@@ -14,6 +17,11 @@ import StatCard from "@/components/ui/statcard";
 import DataTable from "@/components/ui/datatable";
 import SearchBar from "@/components/ui/searchbar";
 import StatusBadge from "@/components/ui/statusbadge";
+import Modal from "@/components/ui/modal";
+import InventoryChart from "@/components/charts/inventorychart";
+import LoadingState from "@/components/ui/loadingstate";
+import ErrorState from "@/components/ui/errorstate";
+import EmptyState from "@/components/ui/emptystate";
 
 const initialInventory = [
   { id: 1, group: "A+", component: "RBC", units: 120, expiry: "2026-12-05" },
@@ -43,18 +51,31 @@ const inputClass =
   "w-full rounded-lg border border-slate-200 bg-white p-3 text-sm outline-none transition focus:border-red-400 focus:ring-2 focus:ring-red-100";
 
 export default function InventoryPage() {
-  const [inventory, setInventory] = useState(initialInventory);
-  const [transactions, setTransactions] = useState(initialTransactions);
+  // Inventory data
+  const [inventory, setInventory] = useState([]);
+  const [transactions, setTransactions] = useState([]);
 
+  // Loading and error states
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  // Search and filters
   const [search, setSearch] = useState("");
   const [componentFilter, setComponentFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [groupFilter, setGroupFilter] = useState("All");
+
+  // Add Stock form modal
   const [showModal, setShowModal] = useState(false);
 
+  // Add Stock confirmation modal
+  const [showConfirmAdd, setShowConfirmAdd] = useState(false);
+
+  // Date
   const [today, setToday] = useState(null);
   const [todayString, setTodayString] = useState("");
 
+  // Form
   const [form, setForm] = useState({
     group: "A+",
     component: "RBC",
@@ -62,7 +83,35 @@ export default function InventoryPage() {
     expiry: "",
   });
 
-  // Get today's date after the component mounts.
+  // Fetch inventory data
+  async function fetchData() {
+    try {
+      setLoading(true);
+      setError(false);
+
+      // Demo loading delay
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      setInventory(initialInventory);
+      setTransactions(initialTransactions);
+
+    } catch (err) {
+      console.error("Inventory loading error:", err);
+
+      setError(true);
+      toast.error("Failed to load inventory records!");
+
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Load data when page opens
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  // Get today's date
   useEffect(() => {
     const currentDate = new Date();
     currentDate.setHours(0, 0, 0, 0);
@@ -75,7 +124,7 @@ export default function InventoryPage() {
     setTodayString(`${year}-${month}-${day}`);
   }, []);
 
-  // Calculate stock status dynamically.
+  // Calculate stock status
   function getStatus(item) {
     if (todayString && item.expiry < todayString) {
       return "Expired";
@@ -87,6 +136,7 @@ export default function InventoryPage() {
     return "Healthy";
   }
 
+  // Statistics
   const totalUnits = inventory.reduce(
     (sum, item) => sum + item.units,
     0
@@ -94,7 +144,6 @@ export default function InventoryPage() {
 
   const lowStock = inventory.filter((item) => {
     const status = getStatus(item);
-
     return status === "Low Stock" || status === "Critical";
   }).length;
 
@@ -108,7 +157,6 @@ export default function InventoryPage() {
       }).length
     : 0;
 
-  // Statistics for reusable StatCard component.
   const stats = [
     {
       title: "Total Blood Units",
@@ -140,7 +188,7 @@ export default function InventoryPage() {
     },
   ];
 
-  // Search and filter inventory.
+  // Search and filter inventory
   const filteredInventory = useMemo(() => {
     return inventory.filter((item) => {
       const matchesSearch =
@@ -157,7 +205,7 @@ export default function InventoryPage() {
 
       const matchesStatus =
         statusFilter === "All" ||
-        getStatus(item) === statusFilter
+        getStatus(item) === statusFilter;
 
       return (
         matchesSearch &&
@@ -166,9 +214,26 @@ export default function InventoryPage() {
         matchesStatus
       );
     });
-  }, [inventory, search, componentFilter, groupFilter, statusFilter, todayString]);
+  }, [
+    inventory,
+    search,
+    componentFilter,
+    groupFilter,
+    statusFilter,
+    todayString,
+  ]);
 
-  // Add new stock.
+  // Reset form
+  function resetForm() {
+    setForm({
+      group: "A+",
+      component: "RBC",
+      units: "",
+      expiry: "",
+    });
+  }
+
+  // Step 1: Validate form and open confirmation dialog
   function addStock(e) {
     e.preventDefault();
 
@@ -181,90 +246,106 @@ export default function InventoryPage() {
       !form.group ||
       !form.component
     ) {
-      alert("Please enter all valid stock details.");
+      toast.error("Please enter all valid stock details.");
       return;
     }
 
     if (form.expiry < todayString) {
-      alert("Expiry date cannot be in the past.");
+      toast.error("Expiry date cannot be in the past.");
       return;
     }
 
-    const existing = inventory.find(
-      (item) =>
-        item.group === form.group &&
-        item.component === form.component &&
-        item.expiry === form.expiry
-    );
+    toast.info("Please review the stock details.");
 
-    if (existing) {
-      setInventory((prev) =>
-        prev.map((item) =>
-          item.id === existing.id
-            ? {
-                ...item,
-                units: item.units + quantity,
-              }
-            : item
-        )
-      );
-    } else {
-      setInventory((prev) => [
-        ...prev,
-        {
-          id: Date.now(),
-          group: form.group,
-          component: form.component,
-          units: quantity,
-          expiry: form.expiry,
-        },
-      ]);
-    }
-
-    setTransactions((prev) => [
-      {
-        id: Date.now(),
-        action: "Stock Added",
-        group: `${form.group} ${form.component}`,
-        units: `+${quantity}`,
-        date: "Just now",
-      },
-      ...prev,
-    ]);
-
-    setShowModal(false);
-
-    setForm({
-      group: "A+",
-      component: "RBC",
-      units: "",
-      expiry: "",
-    });
+    // Open confirmation dialog
+    setShowConfirmAdd(true);
   }
 
+  // Step 2: Actually add stock after confirmation
+  function confirmAddStock() {
+    try {
+      const quantity = Number(form.units);
+
+      const existing = inventory.find(
+        (item) =>
+          item.group === form.group &&
+          item.component === form.component &&
+          item.expiry === form.expiry
+      );
+
+      if (existing) {
+        setInventory((prev) =>
+          prev.map((item) =>
+            item.id === existing.id
+              ? {
+                  ...item,
+                  units: item.units + quantity,
+                }
+              : item
+          )
+        );
+      } else {
+        setInventory((prev) => [
+          ...prev,
+          {
+            id: Date.now(),
+            group: form.group,
+            component: form.component,
+            units: quantity,
+            expiry: form.expiry,
+          },
+        ]);
+      }
+
+      setTransactions((prev) => [
+        {
+          id: Date.now(),
+          action: "Stock Added",
+          group: `${form.group} ${form.component}`,
+          units: `+${quantity}`,
+          date: "Just now",
+        },
+        ...prev,
+      ]);
+
+      // Close both modals
+      setShowConfirmAdd(false);
+      setShowModal(false);
+
+      // Reset form
+      resetForm();
+
+      // Success notification
+      toast.success(
+        `${quantity} units of ${form.group} ${form.component} added successfully!`
+      );
+
+    } catch (err) {
+      console.error("Add stock error:", err);
+
+      toast.error("Failed to add blood stock. Please try again.");
+    }
+  }
+
+  // Cancel confirmation and return to form
+  function cancelConfirmAdd() {
+    setShowConfirmAdd(false);
+    setShowModal(false);
+
+    resetForm();
+
+    toast.info("Stock addition cancelled.");
+  }
+
+  // Clear filters
   function clearFilters() {
     setSearch("");
     setComponentFilter("All");
     setGroupFilter("All");
     setStatusFilter("All");
-  }
 
-  // Repeated form fields.
-  const formFields = [
-    {
-      name: "units",
-      label: "Number of Units",
-      type: "number",
-      placeholder: "Enter quantity",
-      min: "1",
-    },
-    {
-      name: "expiry",
-      label: "Expiry Date",
-      type: "date",
-      min: todayString || undefined,
-    },
-  ];
+    toast.info("All filters cleared.");
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
@@ -273,7 +354,10 @@ export default function InventoryPage() {
         {/* Header */}
         <section className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold">Blood Inventory</h1>
+            <h1 className="text-2xl font-bold">
+              Blood Inventory
+            </h1>
+
             <p className="mt-1 text-sm text-gray-500">
               Manage blood stock, components and expiry information.
             </p>
@@ -281,206 +365,260 @@ export default function InventoryPage() {
 
           <button
             onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700"
+            disabled={loading || error}
+            className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus size={18} />
             Add Blood Stock
           </button>
         </section>
 
-        {/* Statistics using reusable StatCard */}
-        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          {stats.map((stat) => (
-            <StatCard
-              key={stat.title}
-              title={stat.title}
-              value={stat.value}
-              icon={stat.icon}
-              color={stat.color}
-              bg={stat.bg}
-            />
-          ))}
-        </section>
-
-        {/* Inventory Table */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-
-          <div className="flex flex-wrap items-center justify-between gap-4 p-5">
-            <div>
-              <h2 className="font-bold">Inventory Records</h2>
-              <p className="mt-1 text-sm text-gray-500">
-                Blood group-wise component inventory
-              </p>
-            </div>
-          </div>
-
-          {/* Search and Filters */}
-          <div className="flex flex-wrap gap-3 px-5 pb-5">
-            <SearchBar
-              value={search}
-              onChange={setSearch}
-              placeholder="Search blood group or component..."
-              className="rounded-lg"
-              inputClassName="border-slate-200"
-            />
-
-            <select
-              value={groupFilter}
-              onChange={(e) => setGroupFilter(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm outline-none"
-            >
-              <option value="All">All Blood Groups</option>
-
-              {bloodGroups.map((group) => (
-                <option key={group} value={group}>
-                  {group}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={componentFilter}
-              onChange={(e) => setComponentFilter(e.target.value)}
-              className="rounded-lg border bg-white border-slate-200 shadow-sm px-3 py-2 text-sm outline-none"
-            >
-              <option value="All">All Components</option>
-
-              {components.map((component) => (
-                <option key={component} value={component}>
-                  {component}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-lg border bg-white border-slate-200 shadow-sm px-3 py-2 text-sm outline-none"
-            >
-              {statuses.map((status) => (
-                <option key={status} value={status}>
-                  {status === "All" ? "All Statuses" : status}
-                </option>
-              ))}
-            </select>
-
-            <button
-              onClick={clearFilters}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-            >
-              Clear Filters
-            </button>
-          </div>
-
-          
-          {/* Inventory Table */}
-          <DataTable
-            columns={[
-              "Blood Group",
-              "Component",
-              "Available Units",
-              "Expiry Date",
-              "Stock Status",
-            ]}
-            data={filteredInventory}
-            minWidth="750px"
-            emptyMessage="No inventory records found."
-            renderRow={(item) => {
-              const status = getStatus(item);
-
-              return (
-                <tr
-                  key={item.id}
-                  className="border-t transition hover:bg-slate-50"
-                >
-                  <td className="px-5 py-4 font-bold">
-                    {item.group}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    {item.component}
-                  </td>
-
-                  <td className="px-5 py-4 font-semibold">
-                    {item.units}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    {item.expiry}
-                  </td>
-
-                  <td className="px-5 py-4">
-                    <StatusBadge status={status} />
-                  </td>
-                </tr>
-              );
-            }}
+        {/* Loading / Error / Success */}
+        {loading ? (
+          <LoadingState message="Loading inventory records..." />
+        ) : error ? (
+          <ErrorState
+            title="Failed to Load Inventory"
+            message="Something went wrong while loading inventory records. Please try again."
+            onRetry={fetchData}
           />
+        ) : (
+          <>
+            {/* Statistics */}
+            <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              {stats.map((stat) => (
+                <StatCard
+                  key={stat.title}
+                  title={stat.title}
+                  value={stat.value}
+                  icon={stat.icon}
+                  color={stat.color}
+                  bg={stat.bg}
+                />
+              ))}
+            </section>
 
+            {/* Inventory Chart */}
+            {inventory.length > 0 && (
+              <section className="grid grid-cols-1 gap-6">
+                <InventoryChart />
+              </section>
+            )}
 
-          <div className="border-t px-5 py-4 text-xs text-gray-500">
-            Showing {filteredInventory.length} of {inventory.length} records
-          </div>
-        </section>
+            {/* Inventory Table */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
 
-        {/* Recent Transactions */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="mb-5">
-            <h2 className="font-bold">Recent Stock Transactions</h2>
-            <p className="text-sm text-gray-500">
-              Latest inventory updates
-            </p>
-          </div>
+              <div className="flex flex-wrap items-center justify-between gap-4 p-5">
+                <div>
+                  <h2 className="font-bold">
+                    Inventory Records
+                  </h2>
 
-          <div className="space-y-4">
-            {transactions.map((transaction) => (
-              <div
-                key={transaction.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-b pb-4 last:border-0"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="rounded-lg bg-red-50 p-3 text-red-600">
-                    <Droplet size={19} />
-                  </div>
-
-                  <div>
-                    <p className="text-sm font-semibold">
-                      {transaction.action}
-                    </p>
-
-                    <p className="text-xs text-gray-500">
-                      {transaction.group}
-                    </p>
-
-                    <p className="mt-1 text-xs text-gray-400">
-                      {transaction.date}
-                    </p>
-                  </div>
+                  <p className="mt-1 text-sm text-gray-500">
+                    Blood group-wise component inventory
+                  </p>
                 </div>
-
-                <span
-                  className={`font-bold ${
-                    transaction.units.startsWith("+")
-                      ? "text-green-600"
-                      : "text-red-600"
-                  }`}
-                >
-                  {transaction.units} Units
-                </span>
               </div>
-            ))}
-          </div>
-        </section>
+
+              {/* Search and Filters */}
+              <div className="flex flex-wrap gap-3 px-5 pb-5">
+
+                <SearchBar
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search blood group or component..."
+                  className="rounded-lg"
+                  inputClassName="border-slate-200"
+                />
+
+                <select
+                  value={groupFilter}
+                  onChange={(e) => setGroupFilter(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm outline-none"
+                >
+                  <option value="All">All Blood Groups</option>
+
+                  {bloodGroups.map((group) => (
+                    <option key={group} value={group}>
+                      {group}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={componentFilter}
+                  onChange={(e) => setComponentFilter(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm outline-none"
+                >
+                  <option value="All">All Components</option>
+
+                  {components.map((component) => (
+                    <option key={component} value={component}>
+                      {component}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm outline-none"
+                >
+                  {statuses.map((status) => (
+                    <option key={status} value={status}>
+                      {status === "All" ? "All Statuses" : status}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  onClick={clearFilters}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Clear Filters
+                </button>
+
+              </div>
+
+              {/* Empty State */}
+              {inventory.length === 0 ? (
+                <EmptyState
+                  title="No Inventory Records Found"
+                  message="There are currently no blood stock records. Add inventory records to see them here."
+                  actionLabel="Add Blood Stock"
+                  onAction={() => setShowModal(true)}
+                />
+              ) : (
+                <DataTable
+                  columns={[
+                    "Blood Group",
+                    "Component",
+                    "Available Units",
+                    "Expiry Date",
+                    "Stock Status",
+                  ]}
+                  data={filteredInventory}
+                  minWidth="750px"
+                  emptyMessage="No matching inventory records. Try changing your filters."
+                  renderRow={(item) => {
+                    const status = getStatus(item);
+
+                    return (
+                      <tr
+                        key={item.id}
+                        className="border-t transition hover:bg-slate-50"
+                      >
+                        <td className="px-5 py-4 font-bold">
+                          {item.group}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          {item.component}
+                        </td>
+
+                        <td className="px-5 py-4 font-semibold">
+                          {item.units}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          {item.expiry}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <StatusBadge status={status} />
+                        </td>
+                      </tr>
+                    );
+                  }}
+                />
+              )}
+
+              <div className="border-t px-5 py-4 text-xs text-gray-500">
+                Showing {filteredInventory.length} of {inventory.length} records
+              </div>
+
+            </section>
+
+            {/* Recent Transactions */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+
+              <div className="mb-5">
+                <h2 className="font-bold">
+                  Recent Stock Transactions
+                </h2>
+
+                <p className="text-sm text-gray-500">
+                  Latest inventory updates
+                </p>
+              </div>
+
+              {transactions.length === 0 ? (
+                <EmptyState
+                  title="No Transactions Found"
+                  message="Recent stock activities will appear here."
+                />
+              ) : (
+                <div className="space-y-4">
+                  {transactions.map((transaction) => (
+                    <div
+                      key={transaction.id}
+                      className="flex flex-wrap items-center justify-between gap-3 border-b pb-4 last:border-0"
+                    >
+                      <div className="flex items-center gap-3">
+
+                        <div className="rounded-lg bg-red-50 p-3 text-red-600">
+                          <Droplet size={19} />
+                        </div>
+
+                        <div>
+                          <p className="text-sm font-semibold">
+                            {transaction.action}
+                          </p>
+
+                          <p className="text-xs text-gray-500">
+                            {transaction.group}
+                          </p>
+
+                          <p className="mt-1 text-xs text-gray-400">
+                            {transaction.date}
+                          </p>
+                        </div>
+
+                      </div>
+
+                      <span
+                        className={`font-bold ${
+                          transaction.units.startsWith("+")
+                            ? "text-green-600"
+                            : "text-red-600"
+                        }`}
+                      >
+                        {transaction.units} Units
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+            </section>
+          </>
+        )}
+
       </main>
 
-      {/* Add Stock Modal */}
+      {/* Add Stock Form Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
 
             <div className="mb-6 flex items-center justify-between">
+
               <div>
-                <h2 className="text-xl font-bold">Add Blood Stock</h2>
+                <h2 className="text-xl font-bold">
+                  Add Blood Stock
+                </h2>
+
                 <p className="text-sm text-gray-500">
                   Enter the new blood stock details.
                 </p>
@@ -493,6 +631,7 @@ export default function InventoryPage() {
               >
                 <X size={20} />
               </button>
+
             </div>
 
             <form onSubmit={addStock} className="space-y-4">
@@ -539,9 +678,24 @@ export default function InventoryPage() {
                 </select>
               </div>
 
-              {/* Repeated Form Fields */}
-              {formFields.map((field) => (
+              {/* Form Fields */}
+              {[
+                {
+                  name: "units",
+                  label: "Number of Units",
+                  type: "number",
+                  placeholder: "Enter quantity",
+                  min: "1",
+                },
+                {
+                  name: "expiry",
+                  label: "Expiry Date",
+                  type: "date",
+                  min: todayString || undefined,
+                },
+              ].map((field) => (
                 <div key={field.name}>
+
                   <label className="mb-2 block text-sm font-medium">
                     {field.label}
                   </label>
@@ -560,6 +714,7 @@ export default function InventoryPage() {
                     }
                     className={inputClass}
                   />
+
                 </div>
               ))}
 
@@ -569,10 +724,50 @@ export default function InventoryPage() {
               >
                 Add Stock
               </button>
+
             </form>
+
           </div>
         </div>
       )}
+
+      {/* Add Stock Confirmation Modal */}
+      <Modal
+        isOpen={showConfirmAdd}
+        title="Confirm Stock Addition?"
+        onClose={cancelConfirmAdd}
+        onConfirm={confirmAddStock}
+        confirmText="Confirm Add"
+      >
+        <div className="space-y-3">
+          <p>
+            Are you sure you want to add the following blood stock?
+          </p>
+
+          <div className="rounded-lg bg-slate-50 p-3 space-y-2">
+            <p>
+              <strong>Blood Group:</strong> {form.group}
+            </p>
+
+            <p>
+              <strong>Component:</strong> {form.component}
+            </p>
+
+            <p>
+              <strong>Quantity:</strong> {form.units} units
+            </p>
+
+            <p>
+              <strong>Expiry Date:</strong> {form.expiry}
+            </p>
+          </div>
+
+          <p className="text-xs text-slate-500">
+            Please verify these details before updating the inventory.
+          </p>
+        </div>
+      </Modal>
+
     </div>
   );
 }

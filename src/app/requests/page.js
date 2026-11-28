@@ -1,11 +1,17 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
+import { toast } from "sonner";
+
 import StatCard from "@/components/ui/statcard";
 import DataTable from "@/components/ui/datatable";
 import SearchBar from "@/components/ui/searchbar";
 import StatusBadge from "@/components/ui/statusbadge";
+import LoadingState from "@/components/ui/loadingstate";
+import ErrorState from "@/components/ui/errorstate";
+import EmptyState from "@/components/ui/emptystate";
+import Modal from "@/components/ui/modal";
 
 import {
   Plus,
@@ -137,11 +143,48 @@ const formFields = [
 
 export default function RequestsPage() {
   const [requests, setRequests] = useState(initialRequests);
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
+
+  // Create request modal
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState(emptyForm);
+
+  // Confirmation modal
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [selectedRequest, setSelectedRequest] = useState(null);
+  const [pendingAction, setPendingAction] = useState(null);
+
+  // Loading and error states
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  // Fetch requests
+  async function fetchRequests() {
+    try {
+      setLoading(true);
+      setError(false);
+
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+
+      setRequests(initialRequests);
+
+      // Removed success toast from automatic page loading
+    } catch (err) {
+      console.error("Requests loading error:", err);
+
+      setError(true);
+      toast.error("Failed to load blood requests!");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    fetchRequests();
+  }, []);
 
   // Statistics
   const pendingCount = requests.filter(
@@ -159,7 +202,6 @@ export default function RequestsPage() {
     (r) => r.status === "Approved"
   ).length;
 
-  // Count actual units issued, not issued requests
   const issuedUnits = requests
     .filter((r) => r.status === "Issued")
     .reduce((total, r) => total + r.units, 0);
@@ -229,7 +271,7 @@ export default function RequestsPage() {
     }));
   }
 
-  // Close modal and reset form
+  // Close create request modal
   function closeModal() {
     setShowModal(false);
     setForm(emptyForm);
@@ -247,17 +289,93 @@ export default function RequestsPage() {
     };
 
     setRequests((previous) => [newRequest, ...previous]);
+
+    toast.success("Blood request created successfully!", {
+      description: `${newRequest.patient} · ${newRequest.bloodGroup} · ${newRequest.units} units`,
+    });
+
+    if (newRequest.priority === "Emergency") {
+      toast.warning("Emergency blood request created!", {
+        description: "This request requires urgent attention.",
+      });
+    }
+
     closeModal();
   }
 
-  // Update request status
-  function updateStatus(id, status) {
+  // Open confirmation dialog
+  function openConfirmation(request, action) {
+    setSelectedRequest(request);
+    setPendingAction(action);
+    setShowConfirmModal(true);
+  }
+
+  // Close confirmation dialog
+  function closeConfirmation() {
+    setShowConfirmModal(false);
+    setSelectedRequest(null);
+    setPendingAction(null);
+  }
+
+  // Confirm selected request action
+  function confirmRequestAction() {
+    if (!selectedRequest || !pendingAction) return;
+
+    const updatedStatus = pendingAction.status;
+
     setRequests((previous) =>
       previous.map((request) =>
-        request.id === id ? { ...request, status } : request
+        request.id === selectedRequest.id
+          ? { ...request, status: updatedStatus }
+          : request
       )
     );
+
+    // Toast notifications for request actions
+    if (updatedStatus === "Approved") {
+      toast.success("Blood request approved!", {
+        description: `Request ${selectedRequest.id} has been approved.`,
+      });
+    } else if (updatedStatus === "Rejected") {
+      toast.error("Blood request rejected!", {
+        description: `Request ${selectedRequest.id} has been rejected.`,
+      });
+    } else if (updatedStatus === "Issued") {
+      toast.success("Blood issued successfully!", {
+        description: `${selectedRequest.units} units issued for ${selectedRequest.patient}.`,
+      });
+    }
+
+    closeConfirmation();
   }
+
+  // Confirmation dialog content
+  const confirmationDetails = {
+    Approved: {
+      title: "Approve Blood Request?",
+      message: "Are you sure you want to approve this blood request?",
+      confirmText: "Approve Request",
+      color: "green",
+    },
+    Rejected: {
+      title: "Reject Blood Request?",
+      message:
+        "Are you sure you want to reject this blood request? This action will update its status.",
+      confirmText: "Reject Request",
+      color: "red",
+    },
+    Issued: {
+      title: "Confirm Blood Issue?",
+      message:
+        "Please verify the blood group, component, units and hospital details before marking this request as issued.",
+      confirmText: "Confirm Issue",
+      color: "blue",
+    },
+  };
+
+  const activeConfirmation = pendingAction
+    ? confirmationDetails[pendingAction.status]
+    : null;
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 text-slate-800 sm:p-6 lg:p-8">
@@ -281,229 +399,262 @@ export default function RequestsPage() {
 
           <button
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700"
+            disabled={loading || error}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus size={18} />
             Create Request
           </button>
         </div>
 
-        {/* Statistics */}
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {stats.map((item) => (
-            <StatCard
-              key={item.title}
-              title={item.title}
-              value={item.value}
-              change={item.change}
-              icon={item.icon}
-              color={item.color}
-              bg={item.bg}
-            />
-          ))}
-        </section>
+        {/* Loading, Error and Main Content */}
+        {loading ? (
+          <LoadingState message="Loading blood requests..." />
+        ) : error ? (
+          <ErrorState
+            title="Failed to Load Requests"
+            message="Unable to load blood request records. Please try again."
+            onRetry={fetchRequests}
+          />
+        ) : (
+          <>
+            {/* Statistics */}
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {stats.map((item) => (
+                <StatCard
+                  key={item.title}
+                  title={item.title}
+                  value={item.value}
+                  change={item.change}
+                  icon={item.icon}
+                  color={item.color}
+                  bg={item.bg}
+                />
+              ))}
+            </section>
 
-        {/* Emergency notice */}
-        {emergencyCount > 0 && (
-          <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
-            <AlertTriangle
-              className="mt-0.5 shrink-0 text-red-600"
-              size={20}
-            />
-
-            <div>
-              <p className="font-semibold text-red-800">
-                Emergency requests need attention
-              </p>
-
-              <p className="mt-1 text-sm text-red-700">
-                There are {emergencyCount} active emergency request(s).
-                Review their availability and priority before processing.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Requests table */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-
-          {/* Table header and filters */}
-          <div className="flex flex-col gap-4 border-b border-slate-100 p-5 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">
-                Request Records
-              </h2>
-
-              <p className="mt-1 text-sm text-slate-500">
-                Search, filter and update blood requests.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <SearchBar
-                value={search}
-                onChange={setSearch}
-                placeholder="Search requests..."
-                className="sm:w-56 sm:flex-none"
-                inputClassName="rounded-xl focus:border-rose-400 focus:ring-rose-100"
-              />
-
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-400"
-              >
-                <option value="All">All statuses</option>
-                <option value="Pending">Pending</option>
-                <option value="Approved">Approved</option>
-                <option value="Issued">Issued</option>
-                <option value="Rejected">Rejected</option>
-              </select>
-
-              <select
-                value={priorityFilter}
-                onChange={(e) => setPriorityFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-400"
-              >
-                <option value="All">All priorities</option>
-                <option value="Emergency">Emergency</option>
-                <option value="High">High</option>
-                <option value="Normal">Normal</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Table */}
-          <DataTable
-            columns={[
-              "Request ID",
-              "Patient / Hospital",
-              "Blood Required",
-              "Units",
-              "Request Date",
-              "Priority",
-              "Status",
-              "Action",
-            ]}
-            data={filteredRequests}
-            minWidth="1050px"
-            emptyMessage={
-              <div className="py-4 text-center">
-                <ClipboardList
-                  size={32}
-                  className="mx-auto text-slate-300"
+            {/* Emergency notice */}
+            {emergencyCount > 0 && (
+              <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+                <AlertTriangle
+                  className="mt-0.5 shrink-0 text-red-600"
+                  size={20}
                 />
 
-                <p className="mt-3 font-semibold text-slate-700">
-                  No requests found
-                </p>
+                <div>
+                  <p className="font-semibold text-red-800">
+                    Emergency requests need attention
+                  </p>
 
-                <p className="mt-1 text-sm text-slate-500">
-                  Try changing your search or filters.
-                </p>
+                  <p className="mt-1 text-sm text-red-700">
+                    There are {emergencyCount} active emergency request(s).
+                    Review their availability and priority before processing.
+                  </p>
+                </div>
               </div>
-            }
-            renderRow={(request) => (
-              <tr
-                key={request.id}
-                className="border-b border-slate-100 transition hover:bg-slate-50"
-              >
-                <td className="px-5 py-4">
-                  <span className="font-semibold text-slate-800">
-                    {request.id}
-                  </span>
-                </td>
-
-                <td className="px-5 py-4">
-                  <p className="font-semibold text-slate-800">
-                    {request.patient}
-                  </p>
-
-                  <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                    <Building2 size={13} />
-                    {request.hospital}
-                  </p>
-                </td>
-
-                <td className="px-5 py-4">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
-                      <Droplet size={17} />
-                    </span>
-
-                    <div>
-                      <p className="font-bold text-slate-800">
-                        {request.bloodGroup}
-                      </p>
-
-                      <p className="text-xs text-slate-500">
-                        {request.component}
-                      </p>
-                    </div>
-                  </div>
-                </td>
-
-                <td className="px-5 py-4 font-semibold">
-                  {request.units} units
-                </td>
-
-                <td className="px-5 py-4 text-sm text-slate-600">
-                  {request.date}
-                </td>
-
-                <td className="px-5 py-4">
-                  <StatusBadge status={request.priority} />
-                </td>
-
-                <td className="px-5 py-4">
-                  <StatusBadge status={request.status} />
-                </td>
-
-                <td className="px-5 py-4">
-                  {request.status === "Pending" ? (
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => updateStatus(request.id, "Approved")}
-                        className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-                      >
-                        Approve
-                      </button>
-
-                      <button
-                        onClick={() => updateStatus(request.id, "Rejected")}
-                        className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  ) : request.status === "Approved" ? (
-                    <button
-                      onClick={() => updateStatus(request.id, "Issued")}
-                      className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-                    >
-                      Mark Issued
-                    </button>
-                  ) : (
-                    <span className="text-xs text-slate-400">
-                      No action
-                    </span>
-                  )}
-                </td>
-              </tr>
             )}
-          />
 
-          <div className="border-t border-slate-100 px-5 py-4 text-sm text-slate-500">
-            Showing {filteredRequests.length} of {requests.length} requests
-          </div>
-        </div>
+            {/* Requests table */}
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-        {/* Create request modal */}
+              {/* Table header and filters */}
+              <div className="flex flex-col gap-4 border-b border-slate-100 p-5 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    Request Records
+                  </h2>
+
+                  <p className="mt-1 text-sm text-slate-500">
+                    Search, filter and update blood requests.
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <SearchBar
+                    value={search}
+                    onChange={setSearch}
+                    placeholder="Search requests..."
+                    className="sm:w-56 sm:flex-none"
+                    inputClassName="rounded-xl focus:border-rose-400 focus:ring-rose-100"
+                  />
+
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-400"
+                  >
+                    <option value="All">All statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Issued">Issued</option>
+                    <option value="Rejected">Rejected</option>
+                  </select>
+
+                  <select
+                    value={priorityFilter}
+                    onChange={(e) => setPriorityFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-rose-400"
+                  >
+                    <option value="All">All priorities</option>
+                    <option value="Emergency">Emergency</option>
+                    <option value="High">High</option>
+                    <option value="Normal">Normal</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Empty State or Requests Table */}
+              {filteredRequests.length === 0 ? (
+                <EmptyState
+                  title={
+                    requests.length === 0
+                      ? "No Blood Requests Yet"
+                      : "No Requests Found"
+                  }
+                  message={
+                    requests.length === 0
+                      ? "Create a new blood request to get started."
+                      : "Try changing your search or filters to find requests."
+                  }
+                  actionLabel={
+                    requests.length === 0 ? "Create Request" : undefined
+                  }
+                  onAction={
+                    requests.length === 0
+                      ? () => setShowModal(true)
+                      : undefined
+                  }
+                />
+              ) : (
+                <DataTable
+                  columns={[
+                    "Request ID",
+                    "Patient / Hospital",
+                    "Blood Required",
+                    "Units",
+                    "Request Date",
+                    "Priority",
+                    "Status",
+                    "Action",
+                  ]}
+                  data={filteredRequests}
+                  minWidth="1050px"
+                  emptyMessage="No requests found."
+                  renderRow={(request) => (
+                    <tr
+                      key={request.id}
+                      className="border-b border-slate-100 transition hover:bg-slate-50"
+                    >
+                      <td className="px-5 py-4">
+                        <span className="font-semibold text-slate-800">
+                          {request.id}
+                        </span>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <p className="font-semibold text-slate-800">
+                          {request.patient}
+                        </p>
+
+                        <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                          <Building2 size={13} />
+                          {request.hospital}
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
+                            <Droplet size={17} />
+                          </span>
+
+                          <div>
+                            <p className="font-bold text-slate-800">
+                              {request.bloodGroup}
+                            </p>
+
+                            <p className="text-xs text-slate-500">
+                              {request.component}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-5 py-4 font-semibold">
+                        {request.units} units
+                      </td>
+
+                      <td className="px-5 py-4 text-sm text-slate-600">
+                        {request.date}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <StatusBadge status={request.priority} />
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <StatusBadge status={request.status} />
+                      </td>
+
+                      <td className="px-5 py-4">
+                        {request.status === "Pending" ? (
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() =>
+                                openConfirmation(request, {
+                                  status: "Approved",
+                                })
+                              }
+                              className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                            >
+                              Approve
+                            </button>
+
+                            <button
+                              onClick={() =>
+                                openConfirmation(request, {
+                                  status: "Rejected",
+                                })
+                              }
+                              className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        ) : request.status === "Approved" ? (
+                          <button
+                            onClick={() =>
+                              openConfirmation(request, {
+                                status: "Issued",
+                              })
+                            }
+                            className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                          >
+                            Mark Issued
+                          </button>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            No action
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                />
+              )}
+
+              <div className="border-t border-slate-100 px-5 py-4 text-sm text-slate-500">
+                Showing {filteredRequests.length} of {requests.length} requests
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Create Request Modal */}
         {showModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">
             <div className="my-auto w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
 
-              {/* Modal header */}
               <div className="flex items-center justify-between border-b border-slate-100 p-5">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">
@@ -524,7 +675,6 @@ export default function RequestsPage() {
                 </button>
               </div>
 
-              {/* Form */}
               <form onSubmit={addRequest} className="space-y-5 p-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 
@@ -535,21 +685,20 @@ export default function RequestsPage() {
                     >
                       <input
                         {...field}
-                        {...(field.name === "date"
-                          ? {
-                              min: new Date().toISOString().split("T")[0],
-                            }
-                          : {})}
                         value={form[field.name]}
                         onChange={(e) =>
                           updateForm(field.name, e.target.value)
+                        }
+                        min={
+                          field.name === "date"
+                            ? new Date().toLocaleDateString("en-CA")
+                            : field.min
                         }
                         className={inputClass}
                       />
                     </FormField>
                   ))}
 
-                  {/* Blood Group */}
                   <FormField label="Blood Group">
                     <select
                       value={form.bloodGroup}
@@ -568,7 +717,6 @@ export default function RequestsPage() {
                     </select>
                   </FormField>
 
-                  {/* Blood Component */}
                   <FormField label="Blood Component">
                     <select
                       value={form.component}
@@ -583,7 +731,6 @@ export default function RequestsPage() {
                     </select>
                   </FormField>
 
-                  {/* Priority */}
                   <FormField label="Priority">
                     <select
                       value={form.priority}
@@ -599,7 +746,6 @@ export default function RequestsPage() {
                   </FormField>
                 </div>
 
-                {/* Form buttons */}
                 <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
                   <button
                     type="button"
@@ -620,6 +766,70 @@ export default function RequestsPage() {
             </div>
           </div>
         )}
+
+        {/* Confirmation Modal */}
+        <Modal
+          isOpen={showConfirmModal}
+          title={activeConfirmation?.title || "Confirm Action"}
+          onClose={closeConfirmation}
+          onConfirm={confirmRequestAction}
+          confirmText={activeConfirmation?.confirmText || "Confirm"}
+          confirmColor={activeConfirmation?.color || "red"}
+        >
+          {selectedRequest && (
+            <div className="space-y-3">
+              <p>{activeConfirmation?.message}</p>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-500">Request ID</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedRequest.id}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-500">Patient</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedRequest.patient}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-500">Blood Group</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedRequest.bloodGroup}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-500">Component</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedRequest.component}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-500">Required Units</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedRequest.units}
+                  </span>
+                </div>
+
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-500">Hospital</span>
+                  <span className="text-right font-semibold text-slate-800">
+                    {selectedRequest.hospital}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-500">
+                Please verify these details before proceeding.
+              </p>
+            </div>
+          )}
+        </Modal>
 
         {/* Footer */}
         <p className="text-center text-xs text-slate-400">

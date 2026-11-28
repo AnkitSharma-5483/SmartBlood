@@ -1,7 +1,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { toast } from "sonner";
+
 import {
   TrendingUp,
   CalendarDays,
@@ -16,6 +18,9 @@ import {
 import StatCard from "@/components/ui/statcard";
 import DataTable from "@/components/ui/datatable";
 import StatusBadge from "@/components/ui/statusbadge";
+import LoadingState from "@/components/ui/loadingstate";
+import ErrorState from "@/components/ui/errorstate";
+import EmptyState from "@/components/ui/emptystate";
 
 // DEMO DATA - Replace with FastAPI response later
 
@@ -56,9 +61,40 @@ export default function ForecastPage() {
   const [component, setComponent] = useState("RBC");
   const [selectedGroup, setSelectedGroup] = useState("All");
 
-  // Generate forecast loading state
+  // Generate forecast state
   const [isGenerating, setIsGenerating] = useState(false);
   const [lastGenerated, setLastGenerated] = useState(false);
+
+  // Loading and error states
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  // Fetch forecast data (mock API for now)
+  async function fetchForecast() {
+    try {
+      setLoading(true);
+      setError(false);
+
+      // Simulate API loading
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      // Demo data is already available above
+
+    } catch (err) {
+      console.error("Forecast loading error:", err);
+
+      setError(true);
+      toast.error("Unable to load forecast data. Please try again.");
+
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Load forecast when page opens
+  useEffect(() => {
+    fetchForecast();
+  }, []);
 
   // Forecast calculations
   const totalDemand = forecastData.reduce(
@@ -119,16 +155,52 @@ export default function ForecastPage() {
   ];
 
   // Generate temporary demo forecast
-  function generateForecast() {
-    if (isGenerating) return;
+  async function generateForecast() {
+    if (isGenerating || loading || error) return;
 
     setIsGenerating(true);
     setLastGenerated(false);
 
-    setTimeout(() => {
-      setIsGenerating(false);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+
       setLastGenerated(true);
-    }, 800);
+
+      toast.success("Demo forecast refreshed successfully!");
+
+    } catch (err) {
+      console.error("Forecast generation error:", err);
+
+      setError(true);
+
+      toast.error("Failed to generate forecast. Please try again.");
+
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  // Handle component selection
+  function handleComponentChange(e) {
+    const selectedComponent = e.target.value;
+
+    setComponent(selectedComponent);
+    setLastGenerated(false);
+
+    toast.info(`${selectedComponent} selected for forecasting.`);
+  }
+
+  // Handle blood group filter
+  function handleGroupChange(e) {
+    const selected = e.target.value;
+
+    setSelectedGroup(selected);
+
+    toast.info(
+      selected === "All"
+        ? "Showing all blood groups."
+        : `Showing forecast for ${selected}.`
+    );
   }
 
   // Table headings
@@ -157,8 +229,8 @@ export default function ForecastPage() {
 
           <button
             onClick={generateForecast}
-            disabled={isGenerating}
-            className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+            disabled={isGenerating || loading || error}
+            className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw
               size={17}
@@ -169,256 +241,271 @@ export default function ForecastPage() {
           </button>
         </section>
 
-        {/* Demo confirmation */}
-        {lastGenerated && (
-          <p className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-            Demo forecast refreshed successfully. No live ML prediction was generated.
-          </p>
-        )}
-
-        {/* Filters */}
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <CalendarDays size={18} className="text-gray-500" />
-            Forecast Horizon: Next 7 Days
-          </div>
-
-          <select
-            value={component}
-            onChange={(e) => setComponent(e.target.value)}
-            className="rounded-lg border border-slate-200 shadow-sm bg-white px-4 py-2 text-sm outline-none"
-          >
-            {components.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </section>
-
-        {/* Overview Cards */}
-        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          {stats.map((stat) => (
-            <StatCard
-              key={stat.title}
-              title={stat.title}
-              value={stat.value}
-              change={stat.change}
-              icon={stat.icon}
-              color={stat.color}
-              bg={stat.bg}
-            />
-          ))}
-        </section>
-
-        {/* Actual vs Predicted Chart */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-
-          <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-bold">
-                Actual vs Predicted Demand
-              </h2>
-
-              <p className="mt-1 text-sm text-gray-500">
-                Daily {component} demand comparison
-              </p>
-            </div>
-
-            <div className="flex gap-4 text-xs">
-              <span className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
-                Actual
-              </span>
-
-              <span className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
-                Predicted
-              </span>
-            </div>
-          </div>
-
-          <div className="flex h-64 items-end justify-around gap-3 border-b border-l px-3 pb-2">
-            {forecastData.map((item) => (
-              <div
-                key={item.day}
-                className="relative flex h-full flex-1 items-end justify-center gap-1"
-              >
-                <div className="flex h-full w-full items-end justify-center gap-1">
-                  <div
-                    title={`Actual: ${item.actual}`}
-                    className="w-1/3 max-w-8 rounded-t bg-slate-400"
-                    style={{
-                      height: `${(item.actual / maxValue) * 85}%`,
-                    }}
-                  />
-
-                  <div
-                    title={`Predicted: ${item.predicted}`}
-                    className="w-1/3 max-w-8 rounded-t bg-red-500"
-                    style={{
-                      height: `${(item.predicted / maxValue) * 85}%`,
-                    }}
-                  />
-                </div>
-
-                <span className="absolute -bottom-7 text-xs text-gray-500">
-                  {item.day}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <p className="mt-9 text-xs text-gray-400">
-            Values shown are illustrative demo data, not live model predictions.
-          </p>
-        </section>
-
-        {/* Blood Group Forecast */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-
-          <div className="mb-5">
-            <h2 className="font-bold">
-              Blood Group-wise Forecast
-            </h2>
-
-            <p className="mt-1 text-sm text-gray-500">
-              Predicted demand for each blood group
-            </p>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {bloodGroups.map((item) => (
-              <div
-                key={item.group}
-                className="rounded-xl border p-4 border-slate-200 bg-white shadow-sm"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-lg font-bold">
-                    {item.group}
-                  </span>
-
-                  <Droplet size={19} className="text-red-500" />
-                </div>
-
-                <h3 className="mt-4 text-2xl font-bold">
-                  {item.demand}
-                  <span className="ml-1 text-xs font-normal text-gray-500">
-                    units
-                  </span>
-                </h3>
-
-                <div className="mt-3 flex items-center gap-1 text-xs">
-                  {item.trend === "up" ? (
-                    <ArrowUpRight size={15} className="text-red-600" />
-                  ) : (
-                    <ArrowDownRight size={15} className="text-green-600" />
-                  )}
-
-                  <span
-                    className={
-                      item.trend === "up"
-                        ? "text-red-600"
-                        : "text-green-600"
-                    }
-                  >
-                    {item.change}
-                  </span>
-
-                  <span className="text-gray-400">
-                    vs previous period
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Forecast Table */}
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-
-          <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-            <div>
-              <h2 className="font-bold">
-                Detailed Forecast
-              </h2>
-
-              <p className="mt-1 text-sm text-gray-500">
-                Daily predicted {component} requirements
-              </p>
-            </div>
-
-            <select
-              value={selectedGroup}
-              onChange={(e) => setSelectedGroup(e.target.value)}
-              className="rounded-lg border border-slate-200 shadow-sm bg-white px-3 py-2 text-sm outline-none"
-            >
-              <option value="All">All Blood Groups</option>
-
-              {bloodGroups.map((item) => (
-                <option key={item.group} value={item.group}>
-                  {item.group}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Reusable DataTable */}
-          <DataTable
-            columns={tableHeadings}
-            data={filteredTable}
-            minWidth="650px"
-            emptyMessage="No forecast records found."
-            renderRow={(item) => (
-              <tr key={item.id} className="border-t">
-                <td className="px-5 py-4">
-                  {item.date}
-                </td>
-
-                <td className="px-5 py-4 font-semibold">
-                  {item.group}
-                </td>
-
-                <td className="px-5 py-4 font-semibold">
-                  {item.demand} Units
-                </td>
-
-                <td className="px-5 py-4">
-                  <StatusBadge
-                    status={item.confidence}
-                    variant="confidence"
-                  />
-                </td>
-              </tr>
-            )}
+        {/* Loading, Error and Success Content */}
+        {loading ? (
+          <LoadingState message="Loading forecast data..." />
+        ) : error ? (
+          <ErrorState
+            title="Forecast Loading Failed"
+            message="Unable to load forecast data. Please try again."
+            onRetry={fetchForecast}
           />
-
-        </section>
-
-        {/* Model Information */}
-        <section className="rounded-xl border border-red-100 bg-red-50 p-5">
-          <div className="flex gap-3">
-            <BrainCircuit
-              className="mt-1 shrink-0 text-red-600"
-              size={22}
-            />
-
-            <div>
-              <h3 className="font-bold text-red-800">
-                Model Information
-              </h3>
-
-              <p className="mt-2 text-sm leading-6 text-red-700">
-                SmartBlood uses an XGBoost regression model to estimate
-                future blood demand using historical demand patterns,
-                temporal features and other relevant input variables.
-                Forecasts are intended to support hospital inventory
-                planning and decision-making.
+        ) : (
+          <>
+            {/* Demo confirmation */}
+            {lastGenerated && (
+              <p className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+                Demo forecast refreshed successfully. No live ML prediction was generated.
               </p>
-            </div>
-          </div>
-        </section>
+            )}
 
+            {/* Filters */}
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <CalendarDays size={18} className="text-gray-500" />
+                Forecast Horizon: Next 7 Days
+              </div>
+
+              <select
+                value={component}
+                onChange={handleComponentChange}
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm shadow-sm outline-none"
+              >
+                {components.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            </section>
+
+            {/* Overview Cards */}
+            <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+              {stats.map((stat) => (
+                <StatCard
+                  key={stat.title}
+                  title={stat.title}
+                  value={stat.value}
+                  change={stat.change}
+                  icon={stat.icon}
+                  color={stat.color}
+                  bg={stat.bg}
+                />
+              ))}
+            </section>
+
+            {/* Actual vs Predicted Chart */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-bold">
+                    Actual vs Predicted Demand
+                  </h2>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Daily {component} demand comparison
+                  </p>
+                </div>
+
+                <div className="flex gap-4 text-xs">
+                  <span className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
+                    Actual
+                  </span>
+
+                  <span className="flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
+                    Predicted
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex h-64 items-end justify-around gap-3 border-b border-l px-3 pb-2">
+                {forecastData.map((item) => (
+                  <div
+                    key={item.day}
+                    className="relative flex h-full flex-1 items-end justify-center gap-1"
+                  >
+                    <div className="flex h-full w-full items-end justify-center gap-1">
+                      <div
+                        title={`Actual: ${item.actual}`}
+                        className="w-1/3 max-w-8 rounded-t bg-slate-400"
+                        style={{
+                          height: `${(item.actual / maxValue) * 85}%`,
+                        }}
+                      />
+
+                      <div
+                        title={`Predicted: ${item.predicted}`}
+                        className="w-1/3 max-w-8 rounded-t bg-red-500"
+                        style={{
+                          height: `${(item.predicted / maxValue) * 85}%`,
+                        }}
+                      />
+                    </div>
+
+                    <span className="absolute -bottom-7 text-xs text-gray-500">
+                      {item.day}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <p className="mt-9 text-xs text-gray-400">
+                Values shown are illustrative demo data, not live model predictions.
+              </p>
+            </section>
+
+            {/* Blood Group Forecast */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="mb-5">
+                <h2 className="font-bold">
+                  Blood Group-wise Forecast
+                </h2>
+
+                <p className="mt-1 text-sm text-gray-500">
+                  Predicted demand for each blood group
+                </p>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {bloodGroups.map((item) => (
+                  <div
+                    key={item.group}
+                    className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-lg font-bold">
+                        {item.group}
+                      </span>
+
+                      <Droplet size={19} className="text-red-500" />
+                    </div>
+
+                    <h3 className="mt-4 text-2xl font-bold">
+                      {item.demand}
+                      <span className="ml-1 text-xs font-normal text-gray-500">
+                        units
+                      </span>
+                    </h3>
+
+                    <div className="mt-3 flex items-center gap-1 text-xs">
+                      {item.trend === "up" ? (
+                        <ArrowUpRight size={15} className="text-red-600" />
+                      ) : (
+                        <ArrowDownRight size={15} className="text-green-600" />
+                      )}
+
+                      <span
+                        className={
+                          item.trend === "up"
+                            ? "text-red-600"
+                            : "text-green-600"
+                        }
+                      >
+                        {item.change}
+                      </span>
+
+                      <span className="text-gray-400">
+                        vs previous period
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Forecast Table */}
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+                <div>
+                  <h2 className="font-bold">
+                    Detailed Forecast
+                  </h2>
+
+                  <p className="mt-1 text-sm text-gray-500">
+                    Daily predicted {component} requirements
+                  </p>
+                </div>
+
+                <select
+                  value={selectedGroup}
+                  onChange={handleGroupChange}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm outline-none"
+                >
+                  <option value="All">All Blood Groups</option>
+
+                  {bloodGroups.map((item) => (
+                    <option key={item.group} value={item.group}>
+                      {item.group}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Empty State or DataTable */}
+              {filteredTable.length === 0 ? (
+                <EmptyState
+                  title="No Forecast Records Found"
+                  message="There are no forecast records for the selected blood group."
+                />
+              ) : (
+                <DataTable
+                  columns={tableHeadings}
+                  data={filteredTable}
+                  minWidth="650px"
+                  emptyMessage="No forecast records found."
+                  renderRow={(item) => (
+                    <tr key={item.id} className="border-t">
+                      <td className="px-5 py-4">
+                        {item.date}
+                      </td>
+
+                      <td className="px-5 py-4 font-semibold">
+                        {item.group}
+                      </td>
+
+                      <td className="px-5 py-4 font-semibold">
+                        {item.demand} Units
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <StatusBadge
+                          status={item.confidence}
+                          variant="confidence"
+                        />
+                      </td>
+                    </tr>
+                  )}
+                />
+              )}
+            </section>
+
+            {/* Model Information */}
+            <section className="rounded-xl border border-red-100 bg-red-50 p-5">
+              <div className="flex gap-3">
+                <BrainCircuit
+                  className="mt-1 shrink-0 text-red-600"
+                  size={22}
+                />
+
+                <div>
+                  <h3 className="font-bold text-red-800">
+                    Model Information
+                  </h3>
+
+                  <p className="mt-2 text-sm leading-6 text-red-700">
+                    SmartBlood uses an XGBoost regression model to estimate
+                    future blood demand using historical demand patterns,
+                    temporal features and other relevant input variables.
+                    Forecasts are intended to support hospital inventory
+                    planning and decision-making.
+                  </p>
+                </div>
+              </div>
+            </section>
+          </>
+        )}
       </main>
     </div>
   );
