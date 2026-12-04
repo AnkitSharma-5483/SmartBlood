@@ -1,0 +1,63 @@
+{
+    "blood_group": "O+",
+    "component": "RBC",
+    "inventory_date": "2024-12-31",
+    "inventory_source": "Latest historical closing_stock (not live inventory)",
+    "current_stock": 1576.0,
+    "forecast_demand_7_days": 400.58,
+    "projected_stock_after_forecast": 1175.42,
+    "lead_time_days_assumption": 2,
+    "safety_stock": 15.0,
+    "target_stock_for_horizon": 415.58,
+    "shortage_gap": 0.0,
+    "shortage_risk": "LOW",
+    "excess_units": 1160.42,
+    "excess_risk": "HIGH",
+    "average_daily_emergency_requests_recent_history": 3.68,
+    "emergency_estimation_method": "Mean of latest 28 historical records",
+    "historical_expiry_rate": 0.007137,
+    "estimated_expiry_wastage_exposure": 11.25,
+    "expiry_risk": "MEDIUM",
+    "expiry_method": "Historical expired units / collected units \u00d7 latest recorded stock",
+    "expiry_limitation": "Aggregate proxy only; dataset has no batch IDs or individual expiry dates.",
+    "overall_score": 2,
+    "overall_risk": "HIGH",
+    "data_mode": "Historical SmartBlood dataset prototype",
+    "planning_horizon_days": 7,
+    "forecast_daily_values": [
+        {
+            "date": "2025-01-01",
+            "predicted_demand": 54.33
+        },
+        {
+            "date": "2025-01-02",
+            "predicted_demand": 57.37
+        },
+        {
+            "date": "2025-01-03",
+            "predicted_demand": 56.67
+        },
+        {
+            "date": "2025-01-04",
+            "predicted_demand": 61.32
+        },
+        {
+            "date": "2025-01-05",
+            "predicted_demand": 59.98
+        },
+        {
+            "date": "2025-01-06",
+            "predicted_demand": 54.46
+        },
+        {
+            "date": "2025-01-07",
+            "predicted_demand": 56.45
+        }
+    ],
+    "explanations": {
+        "shortage": "Low shortage risk: the latest recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess": "High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry": "Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall": "Overall risk is the maximum severity among shortage, excess, and expiry risk categories. The score is an ordinal severity level (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    }
+}
