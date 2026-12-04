@@ -3,6 +3,7 @@
 
 import { useMemo, useState, useEffect } from "react";
 import { toast } from "sonner";
+import { apiRequest } from "@/services/api";
 
 import StatCard from "@/components/ui/statcard";
 import DataTable from "@/components/ui/datatable";
@@ -24,69 +25,6 @@ import {
   Building2,
 } from "lucide-react";
 
-// Initial demo requests
-const initialRequests = [
-  {
-    id: "REQ-1001",
-    patient: "Rahul Das",
-    hospital: "City Care Hospital",
-    bloodGroup: "O+",
-    component: "RBC",
-    units: 3,
-    date: "2026-11-26",
-    priority: "Emergency",
-    status: "Pending",
-    contact: "9876543210",
-  },
-  {
-    id: "REQ-1002",
-    patient: "Priya Singh",
-    hospital: "LifeLine Medical Centre",
-    bloodGroup: "A+",
-    component: "Platelets",
-    units: 2,
-    date: "2026-11-26",
-    priority: "High",
-    status: "Approved",
-    contact: "9876543211",
-  },
-  {
-    id: "REQ-1003",
-    patient: "Amit Roy",
-    hospital: "District Hospital",
-    bloodGroup: "B+",
-    component: "RBC",
-    units: 1,
-    date: "2026-11-25",
-    priority: "Normal",
-    status: "Issued",
-    contact: "9876543212",
-  },
-  {
-    id: "REQ-1004",
-    patient: "Sneha Gupta",
-    hospital: "City Care Hospital",
-    bloodGroup: "AB+",
-    component: "Plasma",
-    units: 2,
-    date: "2026-11-25",
-    priority: "High",
-    status: "Pending",
-    contact: "9876543213",
-  },
-  {
-    id: "REQ-1005",
-    patient: "Arjun Sharma",
-    hospital: "Medicare Hospital",
-    bloodGroup: "O-",
-    component: "RBC",
-    units: 2,
-    date: "2026-11-24",
-    priority: "Emergency",
-    status: "Rejected",
-    contact: "9876543214",
-  },
-];
 
 const emptyForm = {
   patient: "",
@@ -142,8 +80,9 @@ const formFields = [
 ];
 
 export default function RequestsPage() {
-  const [requests, setRequests] = useState(initialRequests);
-
+  const [requests, setRequests] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
@@ -167,11 +106,27 @@ export default function RequestsPage() {
       setLoading(true);
       setError(false);
 
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      const data = await apiRequest("/requests");
 
-      setRequests(initialRequests);
+      const formattedRequests = data.map((request) => ({
+        id: `REQ-${request.id}`,
+        patient: request.patient_name,
+        hospital: request.hospital_name,
+        bloodGroup: request.blood_group,
+        component: request.component,
+        units: request.requested_units,
+        date: request.required_date,
+        priority:
+          request.priority === "Urgent" ? "High" : request.priority,
+        status:
+          request.status === "fulfilled"
+            ? "Issued"
+            : request.status.charAt(0).toUpperCase() +
+              request.status.slice(1),
+        contact: request.contact,
+      }));
 
-      // Removed success toast from automatic page loading
+      setRequests(formattedRequests);
     } catch (err) {
       console.error("Requests loading error:", err);
 
@@ -234,7 +189,7 @@ export default function RequestsPage() {
     {
       title: "Units Issued",
       value: issuedUnits,
-      change: `${approvedCount} requests approved`,
+      change: "Fulfilled requests only",
       icon: CheckCircle2,
       color: "text-emerald-600",
       bg: "bg-emerald-50",
@@ -278,30 +233,54 @@ export default function RequestsPage() {
   }
 
   // Add new request
-  function addRequest(event) {
+  async function addRequest(event) {
     event.preventDefault();
 
-    const newRequest = {
-      ...form,
-      id: `REQ-${Date.now().toString().slice(-6)}`,
-      units: Number(form.units),
-      status: "Pending",
-    };
+    if (submitting) return;
 
-    setRequests((previous) => [newRequest, ...previous]);
+    try {
+      setSubmitting(true);
 
-    toast.success("Blood request created successfully!", {
-      description: `${newRequest.patient} · ${newRequest.bloodGroup} · ${newRequest.units} units`,
-    });
+      const requestData = {
+        patient_name: form.patient.trim(),
+        hospital_name: form.hospital.trim(),
+        blood_group: form.bloodGroup,
+        component: form.component,
+        requested_units: Number(form.units),
+        priority: form.priority === "High" ? "Urgent" : form.priority,
+        contact: form.contact.trim(),
+        required_date: form.date,
+        notes: null,
+      };
 
-    if (newRequest.priority === "Emergency") {
-      toast.warning("Emergency blood request created!", {
-        description: "This request requires urgent attention.",
+      const createdRequest = await apiRequest("/requests", {
+        method: "POST",
+        body: requestData,
       });
-    }
 
-    closeModal();
+      toast.success("Blood request created successfully!", {
+        description: `${createdRequest.patient_name} · ${createdRequest.blood_group} · ${createdRequest.requested_units} units`,
+      });
+
+      if (createdRequest.priority === "Emergency") {
+        toast.warning("Emergency blood request created!", {
+          description: "This request requires urgent attention.",
+        });
+      }
+
+      closeModal();
+      await fetchRequests();
+    } catch (error) {
+      console.error("Create request error:", error);
+      toast.error("Failed to create blood request!", {
+        description: error.message,
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
+  
+
 
   // Open confirmation dialog
   function openConfirmation(request, action) {
@@ -318,36 +297,61 @@ export default function RequestsPage() {
   }
 
   // Confirm selected request action
-  function confirmRequestAction() {
-    if (!selectedRequest || !pendingAction) return;
+  async function confirmRequestAction() {
+    if (!selectedRequest || !pendingAction || updatingStatus) return;
 
-    const updatedStatus = pendingAction.status;
+    const requestId = Number(selectedRequest.id.replace("REQ-", ""));
 
-    setRequests((previous) =>
-      previous.map((request) =>
-        request.id === selectedRequest.id
-          ? { ...request, status: updatedStatus }
-          : request
-      )
-    );
+    const statusMap = {
+      Approved: "approved",
+      Rejected: "rejected",
+      Issued: "fulfilled",
+    };
 
-    // Toast notifications for request actions
-    if (updatedStatus === "Approved") {
-      toast.success("Blood request approved!", {
-        description: `Request ${selectedRequest.id} has been approved.`,
-      });
-    } else if (updatedStatus === "Rejected") {
-      toast.error("Blood request rejected!", {
-        description: `Request ${selectedRequest.id} has been rejected.`,
-      });
-    } else if (updatedStatus === "Issued") {
-      toast.success("Blood issued successfully!", {
-        description: `${selectedRequest.units} units issued for ${selectedRequest.patient}.`,
-      });
+    const backendStatus = statusMap[pendingAction.status];
+
+    if (!backendStatus) {
+      toast.error("This action is not available yet.");
+      return;
     }
 
-    closeConfirmation();
+    try {
+      setUpdatingStatus(true);
+
+      const updatedRequest = await apiRequest(
+        `/requests/${requestId}/status`,
+        {
+          method: "PATCH",
+          body: { status: backendStatus },
+        }
+      );
+
+      const successMessage = {
+        approved: "Blood request approved!",
+        rejected: "Blood request rejected!",
+        fulfilled: "Blood request issued successfully!",
+      };
+
+      toast.success(successMessage[backendStatus], {
+        description:
+          backendStatus === "fulfilled"
+            ? `${updatedRequest.requested_units} units have been issued for request REQ-${updatedRequest.id}.`
+            : `Request REQ-${updatedRequest.id} has been ${backendStatus}.`,
+      });
+
+      closeConfirmation();
+      await fetchRequests();
+    } catch (error) {
+      console.error("Request status update error:", error);
+
+      toast.error("Failed to update request status!", {
+        description: error.message,
+      });
+    } finally {
+      setUpdatingStatus(false);
+    }
   }
+ 
 
   // Confirmation dialog content
   const confirmationDetails = {
@@ -532,7 +536,7 @@ export default function RequestsPage() {
                     "Patient / Hospital",
                     "Blood Required",
                     "Units",
-                    "Request Date",
+                    "Required Date",
                     "Priority",
                     "Status",
                     "Action",
@@ -628,7 +632,8 @@ export default function RequestsPage() {
                                 status: "Issued",
                               })
                             }
-                            className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                            disabled={updatingStatus}
+                            className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Mark Issued
                           </button>
@@ -757,9 +762,10 @@ export default function RequestsPage() {
 
                   <button
                     type="submit"
-                    className="rounded-xl bg-rose-600 px-5 py-3 text-sm font-semibold text-white hover:bg-rose-700"
+                    disabled={submitting}
+                    className="rounded-xl bg-rose-600 px-5 py-3 text-sm font-semibold text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Submit Request
+                    {submitting ? "Submitting..." : "Submit Request"}
                   </button>
                 </div>
               </form>
@@ -775,6 +781,7 @@ export default function RequestsPage() {
           onConfirm={confirmRequestAction}
           confirmText={activeConfirmation?.confirmText || "Confirm"}
           confirmColor={activeConfirmation?.color || "red"}
+          isLoading={updatingStatus}
         >
           {selectedRequest && (
             <div className="space-y-3">
@@ -833,7 +840,7 @@ export default function RequestsPage() {
 
         {/* Footer */}
         <p className="text-center text-xs text-slate-400">
-          SmartBlood · Blood request management · Demo interface
+          SmartBlood · Blood request management
         </p>
       </div>
     </div>
@@ -851,3 +858,4 @@ function FormField({ label, children }) {
     </label>
   );
 }
+
