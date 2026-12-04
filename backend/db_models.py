@@ -100,11 +100,16 @@ class InventoryBatch(Base):
 # 4. BLOOD REQUESTS
 # =========================================================
 
+
 class BloodRequest(Base):
 
     __tablename__ = "blood_requests"
 
     id = Column(Integer, primary_key=True, index=True)
+
+    patient_name = Column(String(100), nullable=False)
+
+    hospital_name = Column(String(150), nullable=False)
 
     blood_group = Column(String(5), nullable=False, index=True)
 
@@ -112,18 +117,22 @@ class BloodRequest(Base):
 
     requested_units = Column(Integer, nullable=False)
 
+    priority = Column(
+        Enum("Normal", "Urgent", "Emergency"),
+        nullable=False,
+        default="Normal"
+    )
+
+    contact = Column(String(30), nullable=False)
+
     status = Column(
         Enum("pending", "approved", "rejected", "fulfilled"),
         nullable=False,
         default="pending"
     )
 
-    request_date = Column(
-        DateTime,
-        server_default=func.now(),
-        nullable=False
-    )
-
+    request_date = Column(DateTime, server_default=func.now(), nullable=False)
+    required_date = Column(Date, nullable=False)
     notes = Column(Text, nullable=True)
 
 
