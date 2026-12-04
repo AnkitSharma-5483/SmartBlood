@@ -27,6 +27,7 @@ with open(FEATURE_PATH, "rb") as f:
 
 HORIZON_DAYS = FORECAST_HORIZON
 EMERGENCY_LOOKBACK_RECORDS = 28
+MINIMUM_HISTORY_RECORDS = 31
 
 
 # =========================================================
@@ -39,7 +40,12 @@ def estimate_emergency_demand(
     component,
     recent_records=EMERGENCY_LOOKBACK_RECORDS
 ):
-    """Estimate daily emergency input from recent historical records."""
+    """
+    Calculate average recent emergency demand.
+
+    This is retained as a descriptive statistic.
+    It is NOT used as the model's lag-1 emergency feature.
+    """
 
     history = data[
         (data["blood_group"] == blood_group)
@@ -51,12 +57,19 @@ def estimate_emergency_demand(
             f"No emergency history for {blood_group} {component}."
         )
 
+    if "emergency" not in history.columns:
+        raise ValueError("Emergency column is missing.")
+
     recent = history.tail(recent_records)
 
     return {
-        "average_daily_emergency": float(recent["emergency"].mean()),
+        "average_daily_emergency": float(
+            recent["emergency"].mean()
+        ),
         "records_used": int(len(recent)),
-        "method": f"Mean of latest {len(recent)} historical records"
+        "method": (
+            f"Mean of latest {len(recent)} historical records"
+        )
     }
 
 
@@ -65,7 +78,7 @@ def estimate_emergency_demand(
 # =========================================================
 
 def find_emergency_feature(feature_names):
-    """Find a recognized emergency feature used by the trained model."""
+    """Find the emergency feature used during model training."""
 
     candidates = [
         "emergency_requests_lag_1",
@@ -81,9 +94,6 @@ def find_emergency_feature(feature_names):
     return None
 
 
-emergency_feature_name = find_emergency_feature(feature_columns)
-
-
 # =========================================================
 # BUILD FUTURE FEATURE ROW
 # =========================================================
@@ -96,45 +106,115 @@ def build_future_feature_row(
     emergency_value,
     feature_names
 ):
-    """Build one future row using the trained model's feature names."""
+    """
+    Build a future input row using the exact feature
+    definitions from the training notebook.
 
-    row = {name: 0.0 for name in feature_names}
+    demand_history[-1] represents demand on the current date.
+
+    The lag and rolling features use only the historical
+    observations preceding the current date.
+    """
+
+    if len(demand_history) < MINIMUM_HISTORY_RECORDS:
+        raise ValueError(
+            "At least 31 historical demand records are required "
+            "to construct the trained lag and rolling features."
+        )
+
+    if not np.isfinite(demand_history).all():
+        raise ValueError(
+            "Demand history contains invalid numeric values."
+        )
+
+    if not np.isfinite(emergency_value):
+        raise ValueError(
+            "Emergency lag value must be finite."
+        )
+
+    row = {
+        name: 0.0
+        for name in feature_names
+    }
+
+    # -----------------------------------------------------
+    # DEMAND FEATURES
+    # Match the original notebook's shift and rolling logic.
+    # -----------------------------------------------------
 
     demand_feature_values = {
+        # Demand on the current date
         "demand": demand_history[-1],
-        "demand_lag_1": demand_history[-1],
-        "demand_lag_7": demand_history[-7],
-        "demand_lag_14": demand_history[-14],
-        "demand_lag_30": demand_history[-30],
-        "demand_rolling_7": float(np.mean(demand_history[-7:])),
-        "demand_rolling_14": float(np.mean(demand_history[-14:])),
-        "demand_rolling_30": float(np.mean(demand_history[-30:]))
+
+        # Previous observations
+        "demand_lag_1": demand_history[-2],
+        "demand_lag_7": demand_history[-8],
+        "demand_lag_14": demand_history[-15],
+        "demand_lag_30": demand_history[-31],
+
+        # Rolling windows exclude the current date
+        "demand_rolling_7": float(
+            np.mean(demand_history[-8:-1])
+        ),
+
+        "demand_rolling_14": float(
+            np.mean(demand_history[-15:-1])
+        ),
+
+        "demand_rolling_30": float(
+            np.mean(demand_history[-31:-1])
+        )
     }
 
     for name, value in demand_feature_values.items():
         if name in row:
             row[name] = float(value)
 
-    if emergency_feature_name is not None:
-        row[emergency_feature_name] = float(emergency_value)
+    # -----------------------------------------------------
+    # EMERGENCY FEATURE
+    # -----------------------------------------------------
+
+    emergency_feature = find_emergency_feature(feature_names)
+
+    if emergency_feature is not None:
+        row[emergency_feature] = float(emergency_value)
+
+    # -----------------------------------------------------
+    # CALENDAR FEATURES
+    # These describe the target forecast date.
+    # -----------------------------------------------------
 
     calendar_values = {
         "target_day_of_week_num": future_date.dayofweek,
         "target_month": future_date.month,
         "target_quarter": future_date.quarter,
-        "target_is_weekend": int(future_date.dayofweek >= 5),
+        "target_is_weekend": int(
+            future_date.dayofweek >= 5
+        ),
+
         "day_of_week_num": future_date.dayofweek,
         "month": future_date.month,
         "quarter": future_date.quarter,
-        "is_weekend": int(future_date.dayofweek >= 5)
+        "is_weekend": int(
+            future_date.dayofweek >= 5
+        )
     }
 
     for name, value in calendar_values.items():
         if name in row:
             row[name] = value
 
-    blood_group_feature = f"blood_group_{selected_blood_group}"
-    component_feature = f"component_{selected_component}"
+    # -----------------------------------------------------
+    # BLOOD GROUP AND COMPONENT ENCODING
+    # -----------------------------------------------------
+
+    blood_group_feature = (
+        f"blood_group_{selected_blood_group}"
+    )
+
+    component_feature = (
+        f"component_{selected_component}"
+    )
 
     if blood_group_feature in row:
         row[blood_group_feature] = 1
@@ -142,7 +222,10 @@ def build_future_feature_row(
     if component_feature in row:
         row[component_feature] = 1
 
-    return pd.DataFrame([row], columns=feature_names)
+    return pd.DataFrame(
+        [row],
+        columns=feature_names
+    )
 
 
 # =========================================================
@@ -158,38 +241,125 @@ def generate_future_forecast(
     feature_names,
     horizon_days=HORIZON_DAYS
 ):
-    """Generate recursive multi-day demand forecasts."""
+    """
+    Generate recursive multi-day demand forecasts.
 
-    history = product_history.sort_values("date").copy()
+    Demand predictions are fed back into the demand history.
 
-    demand_history = history["demand"].astype(float).tolist()
+    Future emergency values are unknown, so the last observed
+    emergency value is carried forward as a persistence assumption.
+    """
 
-    last_date = pd.Timestamp(history["date"].max())
+    if product_history.empty:
+        raise ValueError("Product history is empty.")
 
+    required_columns = [
+        "date",
+        "demand",
+        "emergency",
+        "blood_group",
+        "component"
+    ]
+
+    missing_columns = [
+        col for col in required_columns
+        if col not in product_history.columns
+    ]
+
+    if missing_columns:
+        raise ValueError(
+            f"Missing required columns: {missing_columns}"
+        )
+
+    if horizon_days < 1:
+        raise ValueError(
+            "Forecast horizon must be at least one day."
+        )
+
+    history = product_history.copy()
+
+    history["date"] = pd.to_datetime(
+        history["date"],
+        errors="coerce"
+    )
+
+    history = history.dropna(
+        subset=["date", "demand", "emergency"]
+    ).sort_values("date")
+
+    demand_history = (
+        history["demand"].astype(float).tolist()
+    )
+
+    emergency_history = (
+        history["emergency"].astype(float).tolist()
+    )
+
+    if len(demand_history) < MINIMUM_HISTORY_RECORDS:
+        raise ValueError(
+            "At least 31 valid historical records are required."
+        )
+
+    if len(emergency_history) < 2:
+        raise ValueError(
+            "At least two emergency records are required."
+        )
+
+    if not np.isfinite(demand_history).all():
+        raise ValueError(
+            "Historical demand contains invalid values."
+        )
+
+    if not np.isfinite(emergency_history).all():
+        raise ValueError(
+            "Historical emergency data contains invalid values."
+        )
+
+    last_date = pd.Timestamp(
+        history["date"].max()
+    )
+
+    # Retain average emergency demand as descriptive metadata.
     emergency_info = estimate_emergency_demand(
         inventory_history,
         selected_blood_group,
         selected_component
     )
 
-    emergency_assumption = emergency_info["average_daily_emergency"]
-
     forecast_rows = []
+
+    # -----------------------------------------------------
+    # RECURSIVE FORECASTING
+    # -----------------------------------------------------
 
     for day in range(1, horizon_days + 1):
 
-        future_date = last_date + pd.Timedelta(days=day)
+        future_date = (
+            last_date + pd.Timedelta(days=day)
+        )
+
+        # The model expects emergency_requests_lag_1.
+        # Future emergency requests are unknown, so the
+        # last observed value is carried forward.
+        emergency_lag_1_value = emergency_history[-2]
 
         X_future = build_future_feature_row(
             demand_history=demand_history,
             future_date=future_date,
             selected_blood_group=selected_blood_group,
             selected_component=selected_component,
-            emergency_value=emergency_assumption,
+            emergency_value=emergency_lag_1_value,
             feature_names=feature_names
         )
 
-        prediction = float(model.predict(X_future)[0])
+        prediction = float(
+            model.predict(X_future)[0]
+        )
+
+        if not np.isfinite(prediction):
+            raise ValueError(
+                f"Invalid forecast generated for {future_date.date()}."
+            )
 
         prediction = max(0.0, prediction)
 
@@ -200,6 +370,15 @@ def generate_future_forecast(
             "predicted_demand": prediction
         })
 
+        # Feed predicted demand into the next forecast day.
         demand_history.append(prediction)
 
-    return pd.DataFrame(forecast_rows), emergency_info
+        # Carry forward the latest observed emergency value.
+        emergency_history.append(
+            emergency_history[-1]
+        )
+
+    return (
+        pd.DataFrame(forecast_rows),
+        emergency_info
+    )
