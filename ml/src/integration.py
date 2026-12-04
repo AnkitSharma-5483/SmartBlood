@@ -220,7 +220,7 @@ def explain_prediction(
         future_date=future_date,
         selected_blood_group=blood_group,
         selected_component=component,
-        emergency_value=emergency_info["average_daily_emergency"],
+        emergency_value=float(product_history["emergency"].iloc[-2]),
         feature_names=feature_columns
     )
 
