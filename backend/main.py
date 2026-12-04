@@ -12,6 +12,7 @@ from routes import forecast
 from routes import risk
 from routes import explanation
 from routes import inventory
+from routes import requests
 
 from services.data_service import (
     get_historical_blood_data,
@@ -52,7 +53,7 @@ app.include_router(forecast.router)
 app.include_router(risk.router)
 app.include_router(explanation.router)
 app.include_router(inventory.router)
-
+app.include_router(requests.router)
 
 # =========================================================
 # DASHBOARD ENDPOINT
