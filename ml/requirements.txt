@@ -1,0 +1,19 @@
+# Core data processing
+numpy==2.2.2
+pandas==2.2.3
+
+# Machine Learning
+scikit-learn==1.9.0
+xgboost==3.4.1
+joblib==1.6.0
+
+# Explainable AI
+shap==0.54.1
+
+# Data visualization
+matplotlib>=3.8,<4.0
+seaborn>=0.13,<1.0
+Pillow>=10.0,<13.0
+
+# Jupyter Notebook support
+notebook>=7.0,<8.0
