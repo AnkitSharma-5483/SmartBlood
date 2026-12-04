@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
 
 import {
@@ -10,205 +10,201 @@ import {
   Activity,
   BrainCircuit,
   RefreshCw,
-  ArrowUpRight,
-  ArrowDownRight,
   Droplet,
 } from "lucide-react";
 
+import { apiRequest } from "@/services/api";
+
 import StatCard from "@/components/ui/statcard";
 import DataTable from "@/components/ui/datatable";
-import StatusBadge from "@/components/ui/statusbadge";
 import LoadingState from "@/components/ui/loadingstate";
 import ErrorState from "@/components/ui/errorstate";
 import EmptyState from "@/components/ui/emptystate";
 
-// DEMO DATA - Replace with FastAPI response later
-
-const forecastData = [
-  { day: "Mon", date: "Nov 30", actual: 42, predicted: 45 },
-  { day: "Tue", date: "Dec 01", actual: 48, predicted: 51 },
-  { day: "Wed", date: "Dec 02", actual: 55, predicted: 53 },
-  { day: "Thu", date: "Dec 03", actual: 39, predicted: 43 },
-  { day: "Fri", date: "Dec 04", actual: 62, predicted: 65 },
-  { day: "Sat", date: "Dec 05", actual: 58, predicted: 61 },
-  { day: "Sun", date: "Dec 06", actual: 47, predicted: 50 },
-];
-
 const bloodGroups = [
-  { group: "A+", demand: 95, change: "+8.2%", trend: "up" },
-  { group: "A-", demand: 32, change: "+3.1%", trend: "up" },
-  { group: "B+", demand: 78, change: "-2.4%", trend: "down" },
-  { group: "B-", demand: 24, change: "+5.6%", trend: "up" },
-  { group: "AB+", demand: 18, change: "+1.8%", trend: "up" },
-  { group: "AB-", demand: 12, change: "-1.2%", trend: "down" },
-  { group: "O+", demand: 110, change: "+9.5%", trend: "up" },
-  { group: "O-", demand: 15, change: "+4.2%", trend: "up" },
-];
-
-const forecastTable = [
-  { id: 1, date: "Nov 30, 2026", group: "A+", demand: 14, confidence: "High" },
-  { id: 2, date: "Dec 01, 2026", group: "O+", demand: 18, confidence: "High" },
-  { id: 3, date: "Dec 02, 2026", group: "B+", demand: 12, confidence: "Medium" },
-  { id: 4, date: "Dec 03, 2026", group: "A+", demand: 16, confidence: "High" },
-  { id: 5, date: "Dec 04, 2026", group: "O+", demand: 20, confidence: "Medium" },
-  { id: 6, date: "Dec 05, 2026", group: "B+", demand: 13, confidence: "High" },
-  { id: 7, date: "Dec 06, 2026", group: "AB+", demand: 8, confidence: "Medium" },
+  "A+",
+  "A-",
+  "B+",
+  "B-",
+  "AB+",
+  "AB-",
+  "O+",
+  "O-",
 ];
 
 const components = ["RBC", "Platelets", "Plasma"];
 
+function formatDate(dateString) {
+  if (!dateString) return "N/A";
+
+  const date = new Date(`${dateString}T00:00:00`);
+
+  if (Number.isNaN(date.getTime())) return dateString;
+
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatUnits(value) {
+  return Number(value || 0).toLocaleString("en-IN", {
+    maximumFractionDigits: 2,
+  });
+}
+
 export default function ForecastPage() {
   const [component, setComponent] = useState("RBC");
-  const [selectedGroup, setSelectedGroup] = useState("All");
+  const [selectedGroup, setSelectedGroup] = useState("O+");
 
-  // Generate forecast state
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [lastGenerated, setLastGenerated] = useState(false);
+  const [forecast, setForecast] = useState([]);
+  const [forecastData, setForecastData] = useState(null);
 
-  // Loading and error states
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
 
-  // Fetch forecast data (mock API for now)
-  async function fetchForecast() {
+  // Fetch predictions from FastAPI
+  const fetchForecast = useCallback(async () => {
     try {
       setLoading(true);
       setError(false);
 
-      // Simulate API loading
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const query = new URLSearchParams({
+        group: selectedGroup,
+        component,
+      });
 
-      // Demo data is already available above
+      const data = await apiRequest(`/forecast?${query.toString()}`);
 
+      const forecastRecords = Array.isArray(data.forecast)
+        ? data.forecast
+        : [];
+
+      setForecastData(data);
+      setForecast(forecastRecords);
     } catch (err) {
       console.error("Forecast loading error:", err);
 
+      setForecast([]);
+      setForecastData(null);
       setError(true);
-      toast.error("Unable to load forecast data. Please try again.");
 
+      toast.error(
+        err.message || "Unable to load forecast data. Please try again."
+      );
     } finally {
       setLoading(false);
     }
-  }
+  }, [selectedGroup, component]);
 
-  // Load forecast when page opens
+  // Load forecast whenever blood group or component changes
   useEffect(() => {
     fetchForecast();
-  }, []);
+  }, [fetchForecast]);
 
-  // Forecast calculations
-  const totalDemand = forecastData.reduce(
-    (sum, item) => sum + item.predicted,
-    0
-  );
+  // Calculate forecast statistics
+  const totalDemand = useMemo(() => {
+    if (typeof forecastData?.total_predicted_demand === "number") {
+      return forecastData.total_predicted_demand;
+    }
 
-  const peakDay = forecastData.reduce((max, item) =>
-    item.predicted > max.predicted ? item : max
-  );
+    return forecast.reduce(
+      (sum, item) => sum + Number(item.predicted_demand || 0),
+      0
+    );
+  }, [forecast, forecastData]);
+
+  const averageDemand =
+    forecast.length > 0 ? totalDemand / forecast.length : 0;
+
+  const peakDay = useMemo(() => {
+    if (forecast.length === 0) return null;
+
+    return forecast.reduce((max, item) =>
+      Number(item.predicted_demand || 0) >
+      Number(max.predicted_demand || 0)
+        ? item
+        : max
+    );
+  }, [forecast]);
 
   const maxValue = Math.max(
-    ...forecastData.map((item) =>
-      Math.max(item.actual, item.predicted)
-    )
+    1,
+    ...forecast.map((item) => Number(item.predicted_demand || 0))
   );
 
-  // Filter forecast table by blood group
-  const filteredTable = forecastTable.filter(
-    (item) =>
-      selectedGroup === "All" || item.group === selectedGroup
-  );
+  // Refresh forecast
+  async function generateForecast() {
+    if (isGenerating || loading) return;
 
-  // Reusable StatCard data
+    setIsGenerating(true);
+
+    try {
+      await fetchForecast();
+
+      // fetchForecast handles its own errors and displays an error state.
+      toast.success("Forecast data refreshed.");
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  // Statistics cards
   const stats = [
     {
       title: "Predicted Demand",
-      value: `${totalDemand} Units`,
-      change: "Next 7 days",
+      value: `${formatUnits(totalDemand)} Units`,
+      change: "Total for next 7 days",
       icon: TrendingUp,
       color: "text-red-600",
       bg: "bg-red-50",
     },
     {
       title: "Forecast Horizon",
-      value: "7 Days",
+      value: `${forecastData?.forecast_horizon_days ?? forecast.length} Days`,
       change: "Prediction period",
       icon: CalendarDays,
       color: "text-blue-600",
       bg: "bg-blue-50",
     },
     {
-      title: "Peak Demand",
-      value: `${peakDay.predicted} Units`,
-      change: `Peak on ${peakDay.day}`,
+      title: "Average Daily Demand",
+      value: `${formatUnits(averageDemand)} Units`,
+      change: "Average predicted demand",
       icon: Activity,
       color: "text-orange-600",
       bg: "bg-orange-50",
     },
     {
-      title: "ML Model",
-      value: "XGBoost",
-      change: "Regression model",
+      title: "Peak Demand",
+      value: peakDay
+        ? `${formatUnits(peakDay.predicted_demand)} Units`
+        : "N/A",
+      change: peakDay
+        ? formatDate(peakDay.date)
+        : "No forecast available",
       icon: BrainCircuit,
       color: "text-purple-600",
       bg: "bg-purple-50",
     },
   ];
 
-  // Generate temporary demo forecast
-  async function generateForecast() {
-    if (isGenerating || loading || error) return;
+  // Prepare table records
+  const tableData = forecast.map((item, index) => ({
+    id: `${item.date}-${item.blood_group}-${item.component}-${index}`,
+    date: formatDate(item.date),
+    group: item.blood_group || selectedGroup,
+    component: item.component || component,
+    demand: Number(item.predicted_demand || 0),
+  }));
 
-    setIsGenerating(true);
-    setLastGenerated(false);
-
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-
-      setLastGenerated(true);
-
-      toast.success("Demo forecast refreshed successfully!");
-
-    } catch (err) {
-      console.error("Forecast generation error:", err);
-
-      setError(true);
-
-      toast.error("Failed to generate forecast. Please try again.");
-
-    } finally {
-      setIsGenerating(false);
-    }
-  }
-
-  // Handle component selection
-  function handleComponentChange(e) {
-    const selectedComponent = e.target.value;
-
-    setComponent(selectedComponent);
-    setLastGenerated(false);
-
-    toast.info(`${selectedComponent} selected for forecasting.`);
-  }
-
-  // Handle blood group filter
-  function handleGroupChange(e) {
-    const selected = e.target.value;
-
-    setSelectedGroup(selected);
-
-    toast.info(
-      selected === "All"
-        ? "Showing all blood groups."
-        : `Showing forecast for ${selected}.`
-    );
-  }
-
-  // Table headings
   const tableHeadings = [
     "Date",
     "Blood Group",
+    "Component",
     "Predicted Demand",
-    "Confidence",
   ];
 
   return (
@@ -223,13 +219,13 @@ export default function ForecastPage() {
             </h1>
 
             <p className="mt-1 text-sm text-gray-500">
-              ML-powered blood demand prediction and analytics for {component}.
+              ML-powered blood demand prediction and analytics.
             </p>
           </div>
 
           <button
             onClick={generateForecast}
-            disabled={isGenerating || loading || error}
+            disabled={isGenerating || loading}
             className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw
@@ -237,46 +233,60 @@ export default function ForecastPage() {
               className={isGenerating ? "animate-spin" : ""}
             />
 
-            {isGenerating ? "Generating..." : "Generate Forecast"}
+            {isGenerating ? "Refreshing..." : "Refresh Forecast"}
           </button>
         </section>
 
-        {/* Loading, Error and Success Content */}
+        {/* Loading and Error States */}
         {loading ? (
-          <LoadingState message="Loading forecast data..." />
+          <LoadingState message="Generating ML forecast..." />
         ) : error ? (
           <ErrorState
             title="Forecast Loading Failed"
-            message="Unable to load forecast data. Please try again."
+            message="Unable to retrieve predictions from the backend."
             onRetry={fetchForecast}
           />
         ) : (
           <>
-            {/* Demo confirmation */}
-            {lastGenerated && (
-              <p className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-                Demo forecast refreshed successfully. No live ML prediction was generated.
-              </p>
-            )}
-
             {/* Filters */}
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <CalendarDays size={18} className="text-gray-500" />
-                Forecast Horizon: Next 7 Days
+              <div>
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <CalendarDays size={18} className="text-gray-500" />
+                  Forecast Horizon: Next{" "}
+                  {forecastData?.forecast_horizon_days ?? forecast.length} Days
+                </div>
+
+                <p className="mt-1 text-xs text-gray-500">
+                  Select a blood group and component to view predictions.
+                </p>
               </div>
 
-              <select
-                value={component}
-                onChange={handleComponentChange}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm shadow-sm outline-none"
-              >
-                {components.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
+              <div className="flex flex-wrap gap-3">
+                <select
+                  value={selectedGroup}
+                  onChange={(e) => setSelectedGroup(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm shadow-sm outline-none"
+                >
+                  {bloodGroups.map((group) => (
+                    <option key={group} value={group}>
+                      {group}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={component}
+                  onChange={(e) => setComponent(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm shadow-sm outline-none"
+                >
+                  {components.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </section>
 
             {/* Overview Cards */}
@@ -294,192 +304,110 @@ export default function ForecastPage() {
               ))}
             </section>
 
-            {/* Actual vs Predicted Chart */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-bold">
-                    Actual vs Predicted Demand
-                  </h2>
+            {forecast.length === 0 ? (
+              <EmptyState
+                title="No Forecast Records Found"
+                message="The backend did not return any prediction records for this selection."
+              />
+            ) : (
+              <>
+                {/* Predicted Demand Chart */}
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-bold">
+                        Predicted Daily Demand
+                      </h2>
 
-                  <p className="mt-1 text-sm text-gray-500">
-                    Daily {component} demand comparison
-                  </p>
-                </div>
-
-                <div className="flex gap-4 text-xs">
-                  <span className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
-                    Actual
-                  </span>
-
-                  <span className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
-                    Predicted
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex h-64 items-end justify-around gap-3 border-b border-l px-3 pb-2">
-                {forecastData.map((item) => (
-                  <div
-                    key={item.day}
-                    className="relative flex h-full flex-1 items-end justify-center gap-1"
-                  >
-                    <div className="flex h-full w-full items-end justify-center gap-1">
-                      <div
-                        title={`Actual: ${item.actual}`}
-                        className="w-1/3 max-w-8 rounded-t bg-slate-400"
-                        style={{
-                          height: `${(item.actual / maxValue) * 85}%`,
-                        }}
-                      />
-
-                      <div
-                        title={`Predicted: ${item.predicted}`}
-                        className="w-1/3 max-w-8 rounded-t bg-red-500"
-                        style={{
-                          height: `${(item.predicted / maxValue) * 85}%`,
-                        }}
-                      />
+                      <p className="mt-1 text-sm text-gray-500">
+                        {selectedGroup} - {component} demand forecast
+                      </p>
                     </div>
 
-                    <span className="absolute -bottom-7 text-xs text-gray-500">
-                      {item.day}
+                    <span className="flex items-center gap-2 text-xs text-gray-500">
+                      <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
+                      Predicted Demand
                     </span>
                   </div>
-                ))}
-              </div>
 
-              <p className="mt-9 text-xs text-gray-400">
-                Values shown are illustrative demo data, not live model predictions.
-              </p>
-            </section>
+                  <div className="flex h-64 items-end justify-around gap-3 border-b border-l px-3 pb-2">
+                    {forecast.map((item, index) => {
+                      const value = Number(item.predicted_demand || 0);
 
-            {/* Blood Group Forecast */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="mb-5">
-                <h2 className="font-bold">
-                  Blood Group-wise Forecast
-                </h2>
+                      return (
+                        <div
+                          key={`${item.date}-${index}`}
+                          className="relative flex h-full min-w-0 flex-1 items-end justify-center"
+                        >
+                          <div
+                            title={`${formatDate(item.date)}: ${formatUnits(value)} units`}
+                            className="w-full max-w-12 rounded-t bg-red-500 transition-all hover:bg-red-600"
+                            style={{
+                              height: `${Math.max(
+                                (value / maxValue) * 85,
+                                2
+                              )}%`,
+                            }}
+                          />
 
-                <p className="mt-1 text-sm text-gray-500">
-                  Predicted demand for each blood group
-                </p>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {bloodGroups.map((item) => (
-                  <div
-                    key={item.group}
-                    className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-lg font-bold">
-                        {item.group}
-                      </span>
-
-                      <Droplet size={19} className="text-red-500" />
-                    </div>
-
-                    <h3 className="mt-4 text-2xl font-bold">
-                      {item.demand}
-                      <span className="ml-1 text-xs font-normal text-gray-500">
-                        units
-                      </span>
-                    </h3>
-
-                    <div className="mt-3 flex items-center gap-1 text-xs">
-                      {item.trend === "up" ? (
-                        <ArrowUpRight size={15} className="text-red-600" />
-                      ) : (
-                        <ArrowDownRight size={15} className="text-green-600" />
-                      )}
-
-                      <span
-                        className={
-                          item.trend === "up"
-                            ? "text-red-600"
-                            : "text-green-600"
-                        }
-                      >
-                        {item.change}
-                      </span>
-
-                      <span className="text-gray-400">
-                        vs previous period
-                      </span>
-                    </div>
+                          <span className="absolute -bottom-7 whitespace-nowrap text-xs text-gray-500">
+                            {new Date(
+                              `${item.date}T00:00:00`
+                            ).toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                            })}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
-              </div>
-            </section>
 
-            {/* Forecast Table */}
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-                <div>
-                  <h2 className="font-bold">
-                    Detailed Forecast
-                  </h2>
-
-                  <p className="mt-1 text-sm text-gray-500">
-                    Daily predicted {component} requirements
+                  <p className="mt-9 text-xs text-gray-400">
+                    Values are generated by the integrated XGBoost forecasting model.
                   </p>
-                </div>
+                </section>
 
-                <select
-                  value={selectedGroup}
-                  onChange={handleGroupChange}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm outline-none"
-                >
-                  <option value="All">All Blood Groups</option>
+                {/* Detailed Forecast Table */}
+                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div className="mb-5">
+                    <h2 className="font-bold">
+                      Detailed Forecast
+                    </h2>
 
-                  {bloodGroups.map((item) => (
-                    <option key={item.group} value={item.group}>
-                      {item.group}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                    <p className="mt-1 text-sm text-gray-500">
+                      Daily predicted {component} requirements for {selectedGroup}.
+                    </p>
+                  </div>
 
-              {/* Empty State or DataTable */}
-              {filteredTable.length === 0 ? (
-                <EmptyState
-                  title="No Forecast Records Found"
-                  message="There are no forecast records for the selected blood group."
-                />
-              ) : (
-                <DataTable
-                  columns={tableHeadings}
-                  data={filteredTable}
-                  minWidth="650px"
-                  emptyMessage="No forecast records found."
-                  renderRow={(item) => (
-                    <tr key={item.id} className="border-t">
-                      <td className="px-5 py-4">
-                        {item.date}
-                      </td>
+                  <DataTable
+                    columns={tableHeadings}
+                    data={tableData}
+                    minWidth="650px"
+                    emptyMessage="No forecast records found."
+                    renderRow={(item) => (
+                      <tr key={item.id} className="border-t">
+                        <td className="px-5 py-4">
+                          {item.date}
+                        </td>
 
-                      <td className="px-5 py-4 font-semibold">
-                        {item.group}
-                      </td>
+                        <td className="px-5 py-4 font-semibold">
+                          {item.group}
+                        </td>
 
-                      <td className="px-5 py-4 font-semibold">
-                        {item.demand} Units
-                      </td>
+                        <td className="px-5 py-4">
+                          {item.component}
+                        </td>
 
-                      <td className="px-5 py-4">
-                        <StatusBadge
-                          status={item.confidence}
-                          variant="confidence"
-                        />
-                      </td>
-                    </tr>
-                  )}
-                />
-              )}
-            </section>
+                        <td className="px-5 py-4 font-semibold">
+                          {formatUnits(item.demand)} Units
+                        </td>
+                      </tr>
+                    )}
+                  />
+                </section>
+              </>
+            )}
 
             {/* Model Information */}
             <section className="rounded-xl border border-red-100 bg-red-50 p-5">
@@ -497,9 +425,16 @@ export default function ForecastPage() {
                   <p className="mt-2 text-sm leading-6 text-red-700">
                     SmartBlood uses an XGBoost regression model to estimate
                     future blood demand using historical demand patterns,
-                    temporal features and other relevant input variables.
-                    Forecasts are intended to support hospital inventory
-                    planning and decision-making.
+                    lag features, rolling statistics and temporal features.
+                    The model generates a recursive 7-day forecast to support
+                    hospital inventory planning and decision-making.
+                  </p>
+
+                  <p className="mt-2 text-xs leading-5 text-red-600">
+                    Note: The historical dataset currently ends on
+                    31 December 2024. Forecast dates are based on that
+                    dataset and should be treated as prototype predictions,
+                    not current hospital demand estimates.
                   </p>
                 </div>
               </div>
