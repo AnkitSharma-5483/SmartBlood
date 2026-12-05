@@ -7,8 +7,8 @@ import sys
 import json
 
 # Locate ML directory
-BASE_DIR = Path(__file__).resolve().parents[1]
-ML_DIR = BASE_DIR / "ml"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+ML_DIR = PROJECT_ROOT / "ml"
 
 if str(ML_DIR) not in sys.path:
     sys.path.insert(0, str(ML_DIR))
