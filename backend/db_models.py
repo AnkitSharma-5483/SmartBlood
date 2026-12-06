@@ -50,6 +50,7 @@ class HistoricalBloodData(Base):
 # 2. LIVE INVENTORY
 # =========================================================
 
+
 class LiveInventory(Base):
 
     __tablename__ = "live_inventory"
@@ -61,6 +62,8 @@ class LiveInventory(Base):
     component = Column(String(30), nullable=False, index=True)
 
     current_stock = Column(Integer, nullable=False, default=0)
+
+    stock_as_of_date = Column(Date, nullable=False)
 
     updated_at = Column(
         DateTime,
