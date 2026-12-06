@@ -36,11 +36,15 @@ SmartBlood/
 │
 ├── backend/
 │   ├── routes/
+│   ├── schemas/
 │   ├── services/
+│   ├── tests/
 │   ├── config.py
 │   ├── database.py
 │   ├── db_models.py
+│   ├── import_historical_data.py
 │   ├── init_db.py
+│   ├── seed_live_inventory.py
 │   ├── main.py
 │   └── requirements.txt
 │
@@ -61,12 +65,12 @@ SmartBlood/
 │   │   ├── results/
 │   │   └── risk_engine/
 │   ├── src/
+│   ├── readme.md
 │   └── requirements.txt
 │
 ├── src/
 │   ├── app/
 │   ├── components/
-│   ├── lib/
 │   └── services/
 │
 ├── public/
@@ -79,7 +83,7 @@ SmartBlood/
 
 The machine learning component uses historical blood demand and inventory data to develop a forecasting and risk assessment workflow.
 
-1. **Exploratory Data Analysis:** Examines historical blood demand, collection, issue, stock, expiry, and emergency request patterns.
+1. **Exploratory Data Analysis:** Examines historical blood demand, collection, issued units, stock, expiry, and emergency request patterns.
 2. **Feature Engineering:** Creates lag-based, rolling-window, date-based, and categorical features for forecasting.
 3. **Model Training:** Uses an XGBoost regression model to predict blood demand.
 4. **Model Evaluation:** Evaluates forecasting performance using metrics such as MAE, RMSE, MAPE, and WAPE.
@@ -94,7 +98,7 @@ ml/outputs/models/
 └── smartblood_xgboost_features.pkl
 ```
 
-The backend loads these saved artifacts to generate forecasts. It does not need to independently retrain or reimplement the forecasting model for normal API requests.
+The backend loads these saved artifacts to generate forecasts. It does not independently retrain or reimplement the forecasting model for normal API requests.
 
 ## Backend API
 
@@ -114,7 +118,7 @@ The main API endpoints include:
 | POST | `/requests` | Create a blood request |
 | PATCH | `/requests/{id}/status` | Update request status |
 
-Interactive API documentation is available through FastAPI's Swagger UI at:
+Interactive API documentation is available through FastAPI's Swagger UI:
 
 ```text
 http://127.0.0.1:8000/docs
@@ -122,11 +126,25 @@ http://127.0.0.1:8000/docs
 
 ## Database
 
-SmartBlood uses MySQL to store historical blood data, current inventory, inventory batches, blood requests, and inventory transactions.
+SmartBlood uses MySQL to store:
+
+- Historical blood data
+- Live inventory
+- Inventory batches
+- Blood requests
+- Inventory transactions
 
 SQLAlchemy is used for database interaction, with PyMySQL as the MySQL driver.
 
-Database connection settings are supplied through environment variables. Create a `backend/.env` file using the following structure:
+### Database Configuration
+
+Create a MySQL database named:
+
+```sql
+CREATE DATABASE smartblood;
+```
+
+Create a `backend/.env` file with your database connection settings:
 
 ```env
 DB_HOST=127.0.0.1
@@ -135,6 +153,8 @@ DB_NAME=smartblood
 DB_USER=smartblood_app
 DB_PASSWORD=your_password
 ```
+
+Replace `your_password` with your actual MySQL database password.
 
 Do not commit the actual `.env` file or database credentials to GitHub.
 
@@ -158,21 +178,25 @@ cd SmartBlood
 
 Replace `<your-repository-url>` with your GitHub repository URL.
 
-### 2. Set Up the Database
+### 2. Install Python Dependencies
 
-Create a MySQL database named:
+From the project root, install the machine learning and backend dependencies:
 
-```sql
-CREATE DATABASE smartblood;
+```bash
+pip install -r ml/requirements.txt
+pip install -r backend/requirements.txt
 ```
 
-Configure the database connection variables in `backend/.env`.
+The ML requirements include notebook and visualization dependencies, while the backend requirements include API, database, and machine learning runtime dependencies.
 
-Install backend dependencies:
+### 3. Set Up the Database
+
+Create the MySQL database and configure the connection settings in `backend/.env` as described above.
+
+Navigate to the backend directory:
 
 ```bash
 cd backend
-pip install -r requirements.txt
 ```
 
 Initialize the database tables:
@@ -181,9 +205,45 @@ Initialize the database tables:
 python init_db.py
 ```
 
-The historical data and inventory data must also be imported into the database before using the forecasting and inventory endpoints.
+This creates the database tables defined by the SQLAlchemy models. It does not import historical CSV records or populate initial live inventory.
 
-### 3. Start the Backend
+### 4. Import Historical Data
+
+From the `backend/` directory, run:
+
+```bash
+python import_historical_data.py --execute
+```
+
+The script reads the historical dataset from:
+
+```text
+ml/data/raw/smartblood_dataset_2023_2024.csv
+```
+
+Before importing, it asks for confirmation. Enter the exact uppercase text:
+
+```text
+IMPORT
+```
+
+The importer checks existing records and skips duplicates rather than inserting them again.
+
+The script reports:
+
+- Total CSV records
+- Inserted records
+- Skipped records
+
+**Note:** This script imports historical records into `historical_blood_data` only. It does not populate `live_inventory` or `inventory_batches`.
+
+After importing historical data, initialize the live inventory by running:
+
+```bash
+python seed_live_inventory.py
+```
+
+### 5. Start the Backend
 
 From the `backend/` directory, run:
 
@@ -197,7 +257,7 @@ The backend will be available at:
 http://127.0.0.1:8000
 ```
 
-### 4. Start the Frontend
+### 6. Start the Frontend
 
 Open a separate terminal and navigate to the project root:
 
