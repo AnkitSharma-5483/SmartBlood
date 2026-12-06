@@ -11,6 +11,7 @@ export default function Modal({
   onConfirm,
   confirmText = "Confirm",
   confirmColor = "red",
+  isLoading = false,
 }) {
   if (!isOpen) return null;
 
@@ -22,7 +23,6 @@ export default function Modal({
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4">
-
       <div
         role="alertdialog"
         aria-modal="true"
@@ -46,7 +46,8 @@ export default function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+            disabled={isLoading}
+            className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cancel
           </button>
@@ -54,9 +55,10 @@ export default function Modal({
           <button
             type="button"
             onClick={onConfirm}
-            className={`rounded-xl px-4 py-2.5 text-sm font-semibold text-white ${buttonColors[confirmColor] || buttonColors.red}`}
+            disabled={isLoading}
+            className={`rounded-xl px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${buttonColors[confirmColor] || buttonColors.red}`}
           >
-            {confirmText}
+            {isLoading ? "Processing..." : confirmText}
           </button>
         </div>
       </div>

@@ -1,149 +1,129 @@
 
 import pandas as pd
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
-from .forecast import blood_data
+from database import get_db
+
+from services.data_service import (
+    get_historical_blood_data,
+    get_live_inventory_data
+)
+
+from services.inventory_service import prepare_inventory_summary
+
 
 router = APIRouter()
 
 
+# =========================================================
+# INVENTORY SUMMARY ENDPOINT
+# =========================================================
+
 @router.get("/inventory/summary")
-def get_inventory_summary(group: str = None):
-
+def get_inventory_summary(
+    group: str = None,
+    db: Session = Depends(get_db)
+):
     try:
-        # 1. Make a copy of historical data
-        data = blood_data.copy()
-
-        # 2. Check required columns
-        required_columns = [
-            "date",
-            "blood_group",
-            "component",
-            "closing_stock"
-        ]
-
-        for column in required_columns:
-            if column not in data.columns:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"Missing required column: {column}"
-                )
-
-        # 3. Convert date and numeric columns
-        data["date"] = pd.to_datetime(
-            data["date"], errors="coerce"
+        # 1. Retrieve current inventory from MySQL
+        live_data = get_live_inventory_data(
+            db=db,
+            blood_group=group
         )
 
-        numeric_columns = [
-            "closing_stock",
-            "collected",
-            "issued",
-            "expired"
-        ]
-
-        for column in numeric_columns:
-            if column in data.columns:
-                data[column] = pd.to_numeric(
-                    data[column], errors="coerce"
-                ).fillna(0)
-
-        data = data.dropna(
-            subset=["date", "blood_group", "component"]
+        # 2. Retrieve historical records for activity summary
+        historical_data = get_historical_blood_data(
+            db=db,
+            blood_group=group
         )
 
-        if data.empty:
-            raise HTTPException(
-                status_code=404,
-                detail="No inventory records found."
+        # 3. Prepare current inventory summary
+        inventory_summary = prepare_inventory_summary(
+            live_data
+        )
+
+        # 4. Calculate stock by component
+        if live_data.empty:
+            component_summary = {}
+            inventory_date = None
+
+        else:
+            component_summary = (
+                live_data.groupby("component")["current_stock"]
+                .sum()
+                .to_dict()
             )
 
-        # 4. Optional blood group filter
-        if group:
-            data = data[
-                data["blood_group"] == group
-            ].copy()
+            latest_stock_date = live_data["stock_as_of_date"].max()
 
-            if data.empty:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"No inventory found for {group}."
-                )
-
-        # 5. Find the latest stock for each blood product
-        latest_stock = (
-            data.sort_values("date")
-            .drop_duplicates(
-                subset=["blood_group", "component"],
-                keep="last"
-            )
-        )
-
-        # 6. Calculate total stock by component
-        component_summary = (
-            latest_stock.groupby("component")["closing_stock"]
-            .sum()
-            .to_dict()
-        )
-
-        # 7. Prepare blood group-wise inventory
-        inventory = []
-
-        for _, record in latest_stock.iterrows():
-
-            inventory.append({
-                "blood_group": record["blood_group"],
-                "component": record["component"],
-                "current_stock": round(
-                    float(record["closing_stock"]), 2
-                ),
-                "inventory_date": record["date"].strftime(
-                    "%Y-%m-%d"
-                )
-            })
-
-        # 8. Calculate recent activity (latest 7 calendar days)
-        latest_date = data["date"].max()
-
-        start_date = (
-            latest_date - pd.Timedelta(days=6)
-        )
-
-        recent_data = data[
-            data["date"] >= start_date
-        ].copy()
-
-        def calculate_total(column):
-            if column not in recent_data.columns:
-                return 0
-
-            return round(
-                float(recent_data[column].sum()), 2
+            inventory_date = (
+                str(latest_stock_date)
+                if pd.notna(latest_stock_date)
+                else None
             )
 
-        activity_summary = {
-            "period": "Last 7 calendar days in dataset",
-            "start_date": start_date.strftime("%Y-%m-%d"),
-            "end_date": latest_date.strftime("%Y-%m-%d"),
-            "collected_units": calculate_total("collected"),
-            "issued_units": calculate_total("issued"),
-            "expired_units": calculate_total("expired")
+        component_summary = {
+            key: round(float(value), 2)
+            for key, value in component_summary.items()
         }
 
-        # 9. Calculate total available stock
-        total_stock = round(
-            float(latest_stock["closing_stock"].sum()), 2
-        )
+        # 5. Calculate historical activity summary
+        activity_summary = {
+            "period": "Last 7 calendar days in historical dataset",
+            "start_date": None,
+            "end_date": None,
+            "collected_units": 0,
+            "issued_units": 0,
+            "expired_units": 0
+        }
 
+        if not historical_data.empty:
+
+            historical_data["date"] = pd.to_datetime(
+                historical_data["date"],
+                errors="coerce"
+            )
+
+            historical_data = historical_data.dropna(
+                subset=["date"]
+            )
+
+            if not historical_data.empty:
+
+                latest_date = historical_data["date"].max()
+
+                start_date = (
+                    latest_date - pd.Timedelta(days=6)
+                )
+
+                recent_data = historical_data[
+                    historical_data["date"] >= start_date
+                ]
+
+                activity_summary = {
+                    "period": "Last 7 calendar days in historical dataset",
+                    "start_date": start_date.strftime("%Y-%m-%d"),
+                    "end_date": latest_date.strftime("%Y-%m-%d"),
+                    "collected_units": round(
+                        float(recent_data["collected"].sum()), 2
+                    ),
+                    "issued_units": round(
+                        float(recent_data["issued"].sum()), 2
+                    ),
+                    "expired_units": round(
+                        float(recent_data["expired"].sum()), 2
+                    )
+                }
+
+        # 6. Return inventory summary
         return {
-            "inventory_date": latest_date.strftime("%Y-%m-%d"),
+            "inventory_date": inventory_date,
             "filter_blood_group": group,
-            "total_available_stock": total_stock,
-            "component_summary": {
-                key: round(float(value), 2)
-                for key, value in component_summary.items()
-            },
-            "inventory": inventory,
+            "total_available_stock": inventory_summary["total_units"],
+            "component_summary": component_summary,
+            "inventory": inventory_summary["inventory"],
             "activity_summary": activity_summary
         }
 

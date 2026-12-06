@@ -1,0 +1,194 @@
+[
+    {
+        "blood_group":"A+",
+        "component":"Plasma",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"A+",
+        "component":"Platelets",
+        "shortage":"High shortage risk: forecast plus safety-stock target exceeds recorded stock substantially.",
+        "excess":"Low excess-stock risk: no excess was detected.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"A+",
+        "component":"RBC",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"A-",
+        "component":"Plasma",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"A-",
+        "component":"Platelets",
+        "shortage":"High shortage risk: forecast plus safety-stock target exceeds recorded stock substantially.",
+        "excess":"Low excess-stock risk: no excess was detected.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"A-",
+        "component":"RBC",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"AB+",
+        "component":"Plasma",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"AB+",
+        "component":"Platelets",
+        "shortage":"High shortage risk: forecast plus safety-stock target exceeds recorded stock substantially.",
+        "excess":"Low excess-stock risk: no excess was detected.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"AB+",
+        "component":"RBC",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"AB-",
+        "component":"Plasma",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"AB-",
+        "component":"Platelets",
+        "shortage":"High shortage risk: forecast plus safety-stock target exceeds recorded stock substantially.",
+        "excess":"Low excess-stock risk: no excess was detected.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"AB-",
+        "component":"RBC",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"B+",
+        "component":"Plasma",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"B+",
+        "component":"Platelets",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"Medium excess-stock risk: recorded stock is above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"B+",
+        "component":"RBC",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"B-",
+        "component":"Plasma",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"B-",
+        "component":"Platelets",
+        "shortage":"High shortage risk: forecast plus safety-stock target exceeds recorded stock substantially.",
+        "excess":"Low excess-stock risk: no excess was detected.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"B-",
+        "component":"RBC",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"Medium excess-stock risk: recorded stock is above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"O+",
+        "component":"Plasma",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"O+",
+        "component":"Platelets",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"High expiry-wastage exposure proxy based on historical expiry patterns. This is not a batch-level prediction.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"O+",
+        "component":"RBC",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"O-",
+        "component":"Plasma",
+        "shortage":"Low shortage risk: recorded stock meets the forecast plus safety-stock target under the prototype rule.",
+        "excess":"High excess-stock risk: recorded stock is substantially above the forecast-horizon target.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"O-",
+        "component":"Platelets",
+        "shortage":"High shortage risk: forecast plus safety-stock target exceeds recorded stock substantially.",
+        "excess":"Low excess-stock risk: no excess was detected.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    },
+    {
+        "blood_group":"O-",
+        "component":"RBC",
+        "shortage":"Medium shortage risk: recorded stock is below the forecast plus safety-stock target.",
+        "excess":"Low excess-stock risk: no excess was detected.",
+        "expiry":"Medium expiry-wastage exposure proxy based on historical expiry patterns. Individual expiry dates are unavailable.",
+        "overall":"Overall risk is the maximum severity among shortage, excess and expiry categories. The score is ordinal (0=LOW, 1=MEDIUM, 2=HIGH), not a probability."
+    }
+]

@@ -13,83 +13,31 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+import { apiRequest } from "@/services/api";
+
 import StatCard from "@/components/ui/statcard";
 import DemandChart from "@/components/charts/demandchart";
 import LoadingState from "@/components/ui/loadingstate";
 import ErrorState from "@/components/ui/errorstate";
 import EmptyState from "@/components/ui/emptystate";
 
-const stats = [
-  {
-    title: "Total Blood Units",
-    value: "2,450",
-    change: "+12.5%",
-    icon: Droplet,
-    color: "text-red-600",
-    bg: "bg-red-50",
-  },
-  {
-    title: "Predicted Demand",
-    value: "384",
-    change: "Next 7 days",
-    icon: TrendingUp,
-    color: "text-blue-600",
-    bg: "bg-blue-50",
-  },
-  {
-    title: "Critical Shortages",
-    value: "03",
-    change: "Needs attention",
-    icon: AlertTriangle,
-    color: "text-orange-600",
-    bg: "bg-orange-50",
-  },
-  {
-    title: "Near Expiry Units",
-    value: "28",
-    change: "Within 7 days",
-    icon: Clock,
-    color: "text-purple-600",
-    bg: "bg-purple-50",
-  },
-];
-
-const alerts = [
-  {
-    title: "Critical O- Blood Shortage",
-    description: "Current stock is below safety stock level.",
-    time: "10 minutes ago",
-    type: "critical",
-  },
-  {
-    title: "AB+ Stock Running Low",
-    description: "Predicted demand exceeds available inventory.",
-    time: "35 minutes ago",
-    type: "warning",
-  },
-  {
-    title: "Expiry Risk Detected",
-    description: "12 units are approaching their expiry date.",
-    time: "1 hour ago",
-    type: "warning",
-  },
-];
-
 export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
+  const [dashboardData, setDashboardData] = useState(null);
+  const [forecastChartData, setForecastChartData] = useState([]);
+  const [chartLoading, setChartLoading] = useState(true);
+  const [chartError, setChartError] = useState("");
 
-  // Fetch dashboard data
+  // Fetch actual dashboard data from FastAPI
   const fetchDashboardData = useCallback(async (showSuccess = false) => {
     try {
       setLoading(true);
-      setError(false);
+      setError("");
 
-      // Simulate API loading
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      const data = await apiRequest("/dashboard");
 
-      // Demo data is already available above.
-      // Replace this section with your actual API request later.
+      setDashboardData(data);
 
       if (showSuccess) {
         toast.success("Dashboard data refreshed successfully!");
@@ -98,7 +46,7 @@ export default function DashboardPage() {
     } catch (err) {
       console.error("Dashboard loading error:", err);
 
-      setError(true);
+      setError(err.message || "Unable to load dashboard data.");
 
       toast.error("Failed to load dashboard data. Please try again.");
 
@@ -107,16 +55,170 @@ export default function DashboardPage() {
     }
   }, []);
 
+  // Fetch and aggregate forecasts for all 24 blood group/component combinations
+  const fetchForecastChartData = useCallback(async () => {
+    const bloodGroups = [
+      "A+", "A-", "B+", "B-",
+      "AB+", "AB-", "O+", "O-",
+    ];
+
+    const components = ["RBC", "Platelets", "Plasma"];
+
+    const combinations = bloodGroups.flatMap((group) =>
+      components.map((component) => ({ group, component }))
+    );
+
+    try {
+      setChartLoading(true);
+      setChartError("");
+
+      const forecastResults = [];
+
+      // Fetch in batches of four to avoid sending 24 requests simultaneously
+      for (let i = 0; i < combinations.length; i += 4) {
+        const batch = combinations.slice(i, i + 4);
+
+        const batchResults = await Promise.all(
+          batch.map(async ({ group, component }) => {
+            const query = new URLSearchParams({ group, component });
+            const response = await apiRequest(`/forecast?${query.toString()}`);
+
+            if (!Array.isArray(response.forecast) || response.forecast.length === 0) {
+              throw new Error(`No forecast returned for ${group} ${component}.`);
+            }
+
+            return response.forecast;
+          })
+        );
+
+        forecastResults.push(...batchResults);
+      }
+
+      // Aggregate predicted demand by forecast date
+      const dailyTotals = {};
+
+      forecastResults.flat().forEach((item) => {
+        const date = item.date;
+        const predictedDemand = Number(item.predicted_demand);
+
+        if (!date || !Number.isFinite(predictedDemand)) {
+          throw new Error("The forecast API returned invalid forecast records.");
+        }
+
+        dailyTotals[date] = (dailyTotals[date] || 0) + predictedDemand;
+      });
+
+      const chartData = Object.entries(dailyTotals)
+        .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
+        .map(([date, predicted]) => ({
+          date,
+          predicted: Number(predicted.toFixed(2)),
+        }));
+
+      if (chartData.length === 0) {
+        throw new Error("No aggregated forecast data is available.");
+      }
+
+      setForecastChartData(chartData);
+    } catch (err) {
+      console.error("Forecast chart loading error:", err);
+      setForecastChartData([]);
+      setChartError(
+        err.message || "Unable to load the demand forecast chart."
+      );
+    } finally {
+      setChartLoading(false);
+    }
+  }, []);
+
   // Load dashboard when page opens
   useEffect(() => {
-    fetchDashboardData(false);
+    fetchDashboardData();
   }, [fetchDashboardData]);
+
+  // Load forecast chart independently from dashboard statistics
+  useEffect(() => {
+    fetchForecastChartData();
+  }, [fetchForecastChartData]);
 
   // Manual refresh
   const handleRefresh = () => {
     toast.info("Refreshing dashboard data...");
     fetchDashboardData(true);
+    fetchForecastChartData();
   };
+
+  // Format numbers
+  const formatNumber = (value) => {
+    return Number(value || 0).toLocaleString("en-IN", {
+      maximumFractionDigits: 2,
+    });
+  };
+
+  // Dynamic statistics
+  const stats = dashboardData
+    ? [
+        {
+          title: "Total Blood Units",
+          value: formatNumber(dashboardData.total_inventory),
+          change: dashboardData.inventory_date
+            ? `Snapshot: ${dashboardData.inventory_date}`
+            : "Inventory available",
+          icon: Droplet,
+          color: "text-red-600",
+          bg: "bg-red-50",
+        },
+        {
+          title: "Predicted Demand",
+          value: formatNumber(dashboardData.predicted_demand_7_days),
+          change: "Next 7 days",
+          icon: TrendingUp,
+          color: "text-blue-600",
+          bg: "bg-blue-50",
+        },
+        {
+          title: "Critical Shortages",
+          value: formatNumber(dashboardData.critical_shortages),
+          change: "Products flagged",
+          icon: AlertTriangle,
+          color: "text-orange-600",
+          bg: "bg-orange-50",
+        },
+        {
+          title: "Near Expiry Units",
+          value: formatNumber(dashboardData.near_expiry_units),
+          change: "Within 30 days",
+          icon: Clock,
+          color: "text-purple-600",
+          bg: "bg-purple-50",
+        },
+      ]
+    : [];
+
+  // Generate alerts from actual API values
+  const alerts = dashboardData
+    ? [
+        ...(dashboardData.critical_shortages > 0
+          ? [
+              {
+                title: "Critical Shortages Detected",
+                description: `${dashboardData.critical_shortages} blood group/component combinations have stock below predicted 7-day demand.`,
+                type: "critical",
+              },
+            ]
+          : []),
+
+        ...(dashboardData.near_expiry_units > 0
+          ? [
+              {
+                title: "Near-Expiry Inventory",
+                description: `${formatNumber(dashboardData.near_expiry_units)} units are in batches expiring within 30 days.`,
+                type: "warning",
+              },
+            ]
+          : []),
+      ]
+    : [];
 
   return (
     <div className="space-y-7">
@@ -159,11 +261,11 @@ export default function DashboardPage() {
 
         <ErrorState
           title="Dashboard Loading Failed"
-          message="Unable to load dashboard data. Please try again."
+          message={error}
           onRetry={handleRefresh}
         />
 
-      ) : (
+      ) : dashboardData ? (
 
         <>
 
@@ -186,7 +288,11 @@ export default function DashboardPage() {
 
           {/* Analytics Charts */}
           <section className="grid grid-cols-1 gap-6">
-            <DemandChart />
+            <DemandChart
+              data={forecastChartData}
+              loading={chartLoading}
+              error={chartError}
+            />
           </section>
 
           {/* Risk Summary and Alerts */}
@@ -200,47 +306,36 @@ export default function DashboardPage() {
               </h3>
 
               <p className="mb-5 mt-1 text-sm text-gray-500">
-                Current inventory risk assessment
+                Dashboard-level inventory indicators
               </p>
 
-              {[
-                ["Shortage Risk", "03 Groups", "text-red-600"],
-                ["Excess Stock Risk", "02 Groups", "text-orange-600"],
-                ["Expiry Risk", "28 Units", "text-purple-600"],
-              ].length === 0 ? (
+              <Link
+                href="/risk-alerts"
+                className="mb-4 flex items-center justify-between rounded-lg bg-gray-50 p-4 transition hover:bg-red-50"
+              >
+                <span className="text-sm text-gray-600">
+                  Critical Shortages
+                </span>
 
-                <EmptyState
-                  title="No Risk Data Available"
-                  message="Risk assessment data will appear here."
-                />
+                <span className="text-sm font-bold text-red-600">
+                  {formatNumber(dashboardData.critical_shortages)} Products
+                </span>
+              </Link>
 
-              ) : (
+              <div className="flex items-center justify-between rounded-lg bg-gray-50 p-4">
+                <span className="text-sm text-gray-600">
+                  Near-Expiry Units
+                </span>
 
-                [
-                  ["Shortage Risk", "03 Groups", "text-red-600"],
-                  ["Excess Stock Risk", "02 Groups", "text-orange-600"],
-                  ["Expiry Risk", "28 Units", "text-purple-600"],
-                ].map(([title, value, color]) => (
+                <span className="text-sm font-bold text-purple-600">
+                  {formatNumber(dashboardData.near_expiry_units)} Units
+                </span>
+              </div>
 
-                  <Link
-                    key={title}
-                    href="/risk-analysis"
-                    className="mb-4 flex items-center justify-between rounded-lg bg-gray-50 p-4 transition hover:bg-red-50"
-                  >
-
-                    <span className="text-sm text-gray-600">
-                      {title}
-                    </span>
-
-                    <span className={`text-sm font-bold ${color}`}>
-                      {value}
-                    </span>
-
-                  </Link>
-
-                ))
-
-              )}
+              <p className="mt-4 text-xs text-gray-400">
+                Detailed shortage, excess and expiry assessments are available
+                in Risk Analysis.
+              </p>
 
             </div>
 
@@ -255,7 +350,7 @@ export default function DashboardPage() {
                   </h3>
 
                   <p className="text-sm text-gray-500">
-                    Important notifications
+                    Notifications based on dashboard data
                   </p>
                 </div>
 
@@ -267,7 +362,7 @@ export default function DashboardPage() {
 
                 <EmptyState
                   title="No Critical Alerts"
-                  message="There are currently no important notifications."
+                  message="No shortages or near-expiry batches were reported by the dashboard."
                 />
 
               ) : (
@@ -278,7 +373,7 @@ export default function DashboardPage() {
 
                     <Link
                       key={alert.title}
-                      href="/risk-analysis"
+                      href="/risk-alerts"
                       className="flex gap-3 rounded-lg p-2 transition hover:bg-slate-50"
                     >
 
@@ -302,10 +397,6 @@ export default function DashboardPage() {
                           {alert.description}
                         </p>
 
-                        <p className="mt-2 text-xs text-gray-400">
-                          {alert.time}
-                        </p>
-
                       </div>
 
                     </Link>
@@ -320,6 +411,13 @@ export default function DashboardPage() {
 
           </section>
 
+          {/* Data Information */}
+          <div className="rounded-lg bg-blue-50 p-4 text-xs text-blue-800">
+            Inventory snapshot: {dashboardData.inventory_date || "Not available"}.
+            Forecast and inventory figures reflect the data currently stored
+            in the backend.
+          </div>
+
           {/* Footer */}
           <footer className="flex flex-wrap justify-between gap-2 border-t pt-5 text-xs text-gray-400">
 
@@ -330,6 +428,13 @@ export default function DashboardPage() {
           </footer>
 
         </>
+
+      ) : (
+
+        <EmptyState
+          title="No Dashboard Data"
+          message="The backend did not return dashboard information."
+        />
 
       )}
 
