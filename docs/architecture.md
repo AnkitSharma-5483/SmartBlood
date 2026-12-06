@@ -11,50 +11,50 @@ The frontend communicates with the backend through REST APIs. The backend retrie
 ## 2. High-Level Architecture
 
 ```text
-                 USER
-                  |
-                  v
-       +----------------------+
-       |   Next.js Frontend   |
-       |                      |
-       | Dashboard            |
-       | Inventory            |
-       | Forecast             |
-       | Risk Analysis        |
-       | Explainability       |
-       | Requests             |
-       +----------------------+
-                  |
-                  | HTTP / REST API
-                  v
-       +----------------------+
-       |    FastAPI Backend   |
-       |                      |
-       | API Routes           |
-       | Request Validation   |
-       | Backend Services     |
-       +----------------------+
-             |           |
-             |           |
-             v           v
-    +----------------+  +----------------------+
-    |   MySQL DB     |  | Machine Learning     |
-    |                |  | Module               |
-    | Historical     |  |                      |
-    | Blood Data     |  | XGBoost Forecasting  |
-    | Live Inventory |  | SHAP Explainability  |
-    | Inventory      |  | Multi-Risk Engine    |
-    | Batches        |  |                      |
-    | Blood Requests |  +----------------------+
-    | Transactions   |
-    +----------------+
-             |
-             v
-       Structured API
-          Responses
-             |
-             v
-       Next.js Frontend
+                         USER
+                           |
+                           v
+                +----------------------+
+                |   Next.js Frontend   |
+                |                      |
+                | Dashboard            |
+                | Inventory            |
+                | Forecast             |
+                | Risk Analysis        |
+                | Explainability       |
+                | Requests             |
+                +----------------------+
+                           |
+                           | HTTP / REST API
+                           v
+                +----------------------+
+                |    FastAPI Backend   |
+                |                      |
+                | API Routes           |
+                | Request Validation   |
+                | Backend Services     |
+                +----------------------+
+                      |           |
+                      |           |
+                      v           v
+             +----------------+  +----------------------+
+             |    MySQL DB    |  | Machine Learning     |
+             |                |  | Module               |
+             | Historical     |  |                      |
+             | Blood Data     |  | XGBoost Forecasting  |
+             | Live Inventory |  | SHAP Explainability  |
+             | Inventory      |  | Multi-Risk Engine    |
+             | Batches        |  |                      |
+             | Blood Requests |  +----------------------+
+             | Transactions   |
+             +----------------+
+                           |
+                           v
+                  Structured API
+                     Responses
+                           |
+                           v
+                   Next.js Frontend
 ```
 
 ## 3. Frontend Layer
@@ -240,31 +240,31 @@ This ensures that successful request fulfilment is reflected in both inventory a
 User selects blood group and component
                  |
                  v
-       Frontend sends API request
+        Frontend sends API request
                  |
                  v
-       FastAPI forecast route
+        FastAPI forecast route
                  |
                  v
-       Backend retrieves historical data
+        Backend retrieves historical data
                  |
                  v
-       Forecast service
+        Forecast service
                  |
                  v
-       ML integration module
+        ML integration module
                  |
                  v
-       Trained XGBoost model
+        Trained XGBoost model
                  |
                  v
-       Seven-day demand forecast
+        Seven-day demand forecast
                  |
                  v
-       Structured API response
+        Structured API response
                  |
                  v
-       Frontend forecast visualization
+        Frontend forecast visualization
 ```
 
 ### 7.2 Inventory Risk Assessment Flow
@@ -273,26 +273,26 @@ User selects blood group and component
 User requests risk assessment
                  |
                  v
-       FastAPI risk route
+        FastAPI risk route
                  |
                  v
-       Retrieve historical data
-       and current inventory
+        Retrieve historical data
+        and current inventory
                  |
                  v
-       Backend risk service
+        Backend risk service
                  |
                  v
-       ML multi-risk engine
+        ML multi-risk engine
                  |
                  v
-       Shortage / Excess / Expiry
+        Shortage / Excess / Expiry
                  |
                  v
-       Overall risk and explanations
+        Overall risk and explanations
                  |
                  v
-       Frontend risk dashboard
+        Frontend risk dashboard
 ```
 
 ### 7.3 Explainability Flow
@@ -301,22 +301,22 @@ User requests risk assessment
 User selects blood group and component
                  |
                  v
-       Explanation API
+        Explanation API
                  |
                  v
-       Retrieve historical data
+        Retrieve historical data
                  |
                  v
-       Explanation service
+        Explanation service
                  |
                  v
-       ML forecasting and SHAP modules
+        ML forecasting and SHAP modules
                  |
                  v
-       Feature contributions
+        Feature contributions
                  |
                  v
-       Frontend explanation view
+        Frontend explanation view
 ```
 
 ### 7.4 Blood Request Flow
@@ -325,13 +325,13 @@ User selects blood group and component
 User creates blood request
                  |
                  v
-       POST /requests
+        POST /requests
                  |
                  v
-       Store request in MySQL
+        Store request in MySQL
                  |
                  v
-       Request is reviewed
+        Request is reviewed
                  |
           +------+------+
           |             |
@@ -344,20 +344,20 @@ User creates blood request
           v
        Check available stock
           |
-     +----+----+
-     |         |
-     v         v
- Sufficient  Insufficient
-   stock       stock
-     |           |
-     v           v
- Deduct stock  Reject fulfilment
-     |
-     v
- Record issue transaction
-     |
-     v
- Update request status
+       +--+----------+
+       |             |
+       v             v
+   Sufficient     Insufficient
+     stock          stock
+       |             |
+       v             v
+   Deduct stock   Reject fulfilment
+       |
+       v
+   Record issue transaction
+       |
+       v
+   Update request status
 ```
 
 ## 8. API Communication
