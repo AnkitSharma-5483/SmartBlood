@@ -88,15 +88,25 @@ Notebook:
 notebook/07_Final_ML_Integration_Test.ipynb
 ```
 
+### 1.8 Model Artifact Verification
+
+Verifies the saved model and feature configuration artifacts used by the forecasting implementation.
+
+Notebook:
+
+```text
+notebook/08_Model_Artifact_Verification.ipynb
+```
+
 ## 2. Dataset Structure
 
 The ML module uses three main datasets:
 
 | Dataset | Location | Purpose |
 |---|---|---|
-| Raw dataset | `data/raw/` | Original historical blood data |
-| Processed dataset | `data/processed/` | Cleaned and prepared historical data |
-| Feature dataset | `data/features/` | Feature-engineered data used for forecasting |
+| Raw dataset | `data/raw/smartblood_dataset_2023_2024.csv` | Original historical blood data |
+| Processed dataset | `data/processed/smartblood_dataset_2023_2024_eda_ready.csv` | Cleaned and prepared historical data |
+| Feature dataset | `data/features/blood_demand_features.csv` | Feature-engineered data used for forecasting |
 
 ### Historical Dataset Columns
 
@@ -273,4 +283,4 @@ The model is not retrained for every API request.
 - Future emergency demand is unknown and uses a persistence assumption.
 - Expiry risk is an estimated historical-wastage exposure proxy, not batch-level expiry prediction.
 - Inventory risk thresholds are configurable prototype assumptions.
-- The ML module is part of an academic decision-support prototype.
+- The ML module is part of an academic decision-support prototype and is not intended to replace professional blood-bank inventory management or clinical decisions.
