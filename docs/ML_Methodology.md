@@ -135,14 +135,14 @@ The trained model uses 24 input features.
 
 | Feature | Description |
 |---|---|
-| demand | Demand on the current historical date |
-| demand_lag_1 | Demand from one previous observation |
-| demand_lag_7 | Demand from seven previous observations |
-| demand_lag_14 | Demand from fourteen previous observations |
-| demand_lag_30 | Demand from thirty previous observations |
-| demand_rolling_7 | Mean demand over the previous seven observations |
-| demand_rolling_14 | Mean demand over the previous fourteen observations |
-| demand_rolling_30 | Mean demand over the previous thirty observations |
+| `demand` | Demand on the current historical date |
+| `demand_lag_1` | Demand from one previous observation |
+| `demand_lag_7` | Demand from seven previous observations |
+| `demand_lag_14` | Demand from fourteen previous observations |
+| `demand_lag_30` | Demand from thirty previous observations |
+| `demand_rolling_7` | Mean demand over the previous seven observations |
+| `demand_rolling_14` | Mean demand over the previous fourteen observations |
+| `demand_rolling_30` | Mean demand over the previous thirty observations |
 
 Rolling features are constructed using previous observations rather than including the current observation in the rolling window.
 
@@ -294,9 +294,9 @@ The recorded leading features are:
 
 | Feature | Mean Absolute SHAP Value |
 |---|---:|
-| demand_rolling_30 | 8.081 |
-| demand_rolling_14 | 4.799 |
-| demand_rolling_7 | 0.693 |
+| `demand_rolling_30` | 8.081 |
+| `demand_rolling_14` | 4.799 |
+| `demand_rolling_7` | 0.693 |
 
 These results indicate that recent historical demand patterns, particularly longer rolling windows, contribute substantially to the model's predictions.
 
@@ -403,4 +403,36 @@ The forecasting model is trained and evaluated using the available historical da
 
 ### Inventory Data
 
-The ML prototype can assess inventory using historical closing-stock information
+The ML prototype can assess inventory using historical closing-stock information. In the integrated application, the backend also retrieves current stock from the `live_inventory` table for inventory risk assessment.
+
+The quality of inventory assessments therefore depends on the accuracy and freshness of the available inventory records.
+
+### Recursive Forecasting
+
+The seven-day forecasting process uses earlier predictions to construct later forecast inputs. Prediction errors may accumulate across the forecast horizon.
+
+### Emergency Demand Assumption
+
+Future emergency demand is unknown. The forecasting implementation carries forward the last observed emergency value, which may not represent actual future emergency activity.
+
+### Expiry Estimation
+
+Expiry exposure is estimated using an aggregate historical expiry rate. The current calculation does not use individual batch expiry dates to predict which specific units will expire.
+
+### Risk Thresholds
+
+The shortage, excess and expiry thresholds are configurable prototype parameters. They are intended for demonstrating inventory risk classification and should not be treated as universal blood-bank operating standards.
+
+### Model Generalization
+
+The recorded evaluation metrics are based on the available dataset. Additional validation using real-world data from different hospitals and operating conditions would be required to establish broader model generalization.
+
+## 11. Conclusion
+
+SmartBlood combines XGBoost-based blood demand forecasting, SHAP-based explainability, and inventory risk assessment in a unified decision-support framework.
+
+The forecasting module generates seven-day demand predictions for 24 blood group and component combinations. The explainability module provides global feature importance and local SHAP contributions, while the inventory risk engine evaluates potential shortage, excess-stock, and expiry exposure.
+
+The existing ML implementation is integrated with the FastAPI backend and MySQL database, making its outputs available to the Next.js dashboard.
+
+The framework is intended as an academic prototype for demonstrating how machine learning and explainable AI can support blood inventory planning. Its predictions and risk classifications are decision-support outputs and do not replace professional blood-bank management or clinical decisions.
