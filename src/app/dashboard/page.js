@@ -187,7 +187,7 @@ export default function DashboardPage() {
         {
           title: "Near Expiry Units",
           value: formatNumber(dashboardData.near_expiry_units),
-          change: "Within 30 days",
+          change: "Based on recorded batches expiring within 30 days",
           icon: Clock,
           color: "text-purple-600",
           bg: "bg-purple-50",
