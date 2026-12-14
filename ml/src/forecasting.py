@@ -341,7 +341,7 @@ def generate_future_forecast(
         # The model expects emergency_requests_lag_1.
         # Future emergency requests are unknown, so the
         # last observed value is carried forward.
-        emergency_lag_1_value = emergency_history[-2]
+        emergency_lag_1_value = emergency_history[-1]
 
         X_future = build_future_feature_row(
             demand_history=demand_history,
