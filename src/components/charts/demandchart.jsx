@@ -17,15 +17,24 @@ export default function DemandChart({
   loading = false,
   error = "",
 }) {
-  const formatDate = (value) => {
-    if (!value) return "";
-    
-    return new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      timeZone: "UTC",
-    });
-  };
+  
+const formatDate = (value) => {
+  if (!value) return "";
+
+  const [year, month, day] = value.split("-").map(Number);
+
+  if (!year || !month || !day) return value;
+
+  // Construct the date in UTC to avoid timezone shifting.
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    timeZone: "UTC",
+  });
+};
+
 
   return (
     <div className="w-full min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5">

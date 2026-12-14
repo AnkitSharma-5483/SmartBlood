@@ -49,6 +49,14 @@ SmartBlood/
 │   └── requirements.txt
 │
 ├── docs/
+│   ├── screenshots/
+│   │   ├── dashboard.png
+│   │   ├── forecast.png
+│   │   ├── risk-analysis.png
+│   │   ├── explainability.png
+│   │   ├── inventory.png
+│   │   └── requests.png
+│   │
 │   ├── architecture.md
 │   ├── api-contract.md
 │   └── ML_Methodology.md
@@ -78,6 +86,17 @@ SmartBlood/
 ├── package-lock.json
 └── README.md
 ```
+
+## System Architecture
+
+The following diagram illustrates the interaction between the
+frontend, backend, machine learning module, and database.
+
+![SmartBlood System Architecture](docs/screenshots/architecture.png)
+
+For detailed information, see
+[System Architecture Documentation](docs/architecture.md).
+
 
 ## Machine Learning Workflow
 
@@ -293,6 +312,44 @@ The SmartBlood dashboard provides the following main sections:
 - **Risk Analysis:** Displays inventory risk assessments and recommended actions.
 - **Explainability:** Presents SHAP-based explanations of model predictions.
 - **Requests:** Manages blood requests and their fulfilment status.
+
+## Application Screenshots
+
+### 1. Dashboard
+
+Provides an overview of blood inventory, predicted demand, shortage statistics, and near-expiry information.
+
+![SmartBlood Dashboard](docs/screenshots/dashboard.png)
+
+### 2. Blood Demand Forecasting
+
+Displays machine learning-based blood demand predictions for different blood groups and components over a 7-day forecast horizon.
+
+![Blood Demand Forecast](docs/screenshots/forecast.png)
+
+### 3. Inventory Risk Analysis
+
+Presents shortage, excess inventory, and expiry risk assessments along with recommended inventory actions.
+
+![Inventory Risk Analysis](docs/screenshots/risk-analysis.png)
+
+### 4. Explainable AI
+
+Displays SHAP-based explanations to illustrate the features influencing blood demand predictions.
+
+![SHAP Explainability](docs/screenshots/explainability.png)
+
+### 5. Inventory Management
+
+Displays current blood inventory information across different blood groups and components.
+
+![Blood Inventory](docs/screenshots/inventory.png)
+
+### 6. Blood Request Management
+
+Provides an interface for creating, reviewing, approving, rejecting, and managing blood requests.
+
+![Blood Requests](docs/screenshots/requests.png)
 
 ## Project Objective
 
