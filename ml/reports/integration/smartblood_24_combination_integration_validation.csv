@@ -1,0 +1,4 @@
+blood_group,component,forecast_7_days,forecast_finite,forecast_nonnegative,shap_24_features,shap_reconstruction,risk_result_present,risk_explanations_4,risk_explanations_nonempty,all_checks_passed
+A+,Plasma,True,True,True,True,True,True,True,True,True
+A+,Platelets,True,True,True,True,True,True,True,True,True
+A+,RBC,True,True,True,True,True,True,True,True,True
