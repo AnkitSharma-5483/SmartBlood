@@ -32,15 +32,17 @@ export default function Navbar({ title, onMenuClick }) {
       {/* Right section */}
       <div className="flex items-center gap-4">
 
+        {/* right now we are not bulding the notfication area and the profile page */}
+
         {/* Notifications */}
-        <button className="relative rounded-lg border p-2 hover:bg-gray-50">
+        {/* <button className="relative rounded-lg border p-2 hover:bg-gray-50">
           <Bell size={19} />
 
           <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-500" />
-        </button>
+        </button> */}
 
         {/* Profile */}
-        <div className="flex items-center gap-3">
+        {/* <div className="flex items-center gap-3">
 
           <div className="hidden text-right sm:block">
             <p className="text-sm font-semibold text-gray-800">
@@ -56,7 +58,7 @@ export default function Navbar({ title, onMenuClick }) {
             HA
           </div>
 
-        </div>
+        </div> */}
       </div>
     </header>
   );
